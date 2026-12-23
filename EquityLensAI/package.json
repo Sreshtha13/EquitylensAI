@@ -17,15 +17,19 @@
     "dev:backend": "npm run dev -w @equitylensai/backend",
     "build": "npm run build --workspaces --if-present",
     "start": "npm run start -w @equitylensai/backend",
+    "build:all": "npm run build -w @equitylensai/shared && npm run build -w @equitylensai/backend && npm run build -w @equitylensai/frontend",
+    "start:combined": "concurrently -k -n backend,frontend -c magenta,cyan \"npm run start -w @equitylensai/backend\" \"npm run start -w @equitylensai/frontend\"",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "npm run test --workspaces --if-present"
   },
+  "dependencies": {
+    "concurrently": "^9.1.0"
+  },
   "devDependencies": {
     "autocannon": "8.0.0",
-    "concurrently": "^9.1.0",
     "prettier": "^3.6.2"
   }
 }

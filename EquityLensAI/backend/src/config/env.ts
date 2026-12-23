@@ -45,7 +45,10 @@ const booleanStringToBoolean = (value: unknown) => {
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    PORT: z.coerce.number().int().positive().default(4000),
+    PORT: z.preprocess(
+      (val) => process.env.BACKEND_PORT ?? val,
+      z.coerce.number().int().positive().default(4000),
+    ),
     FRONTEND_URL: z.string().default('http://localhost:3000'),
     CORS_ORIGIN: z.preprocess(emptyToUndefined, z.string().optional()),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),

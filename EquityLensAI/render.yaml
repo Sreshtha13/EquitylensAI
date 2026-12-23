@@ -12,7 +12,7 @@ services:
     runtime: node
     plan: starter
     region: oregon
-    rootDir: .
+    rootDir: EquityLensAI
     buildCommand: npm ci && npm run build -w @equitylensai/shared && npm run build -w @equitylensai/backend
     startCommand: npm run start -w @equitylensai/backend
     healthCheckPath: /api/v1/health
@@ -77,7 +77,7 @@ services:
     runtime: node
     plan: starter
     region: oregon
-    rootDir: .
+    rootDir: EquityLensAI
     buildCommand: npm ci && npm run build -w @equitylensai/shared && npm run build -w @equitylensai/frontend
     startCommand: npm run start -w @equitylensai/frontend
     healthCheckPath: /

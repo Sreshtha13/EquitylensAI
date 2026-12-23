@@ -3,17 +3,17 @@ import { z } from 'zod';
 const normalizeUrl = (val: unknown) => {
   if (typeof val !== 'string') return val;
   const trimmed = val.trim();
-  if (!trimmed) return undefined;
-  if (!/^https?:\/\//i.test(trimmed)) {
-    return `https://${trimmed}`;
+  if (!trimmed || trimmed === '/') return '';
+  if (trimmed.startsWith('/') || /^https?:\/\//i.test(trimmed)) {
+    return trimmed;
   }
-  return trimmed;
+  return `https://${trimmed}`;
 };
 
 const envSchema = z.object({
   NEXT_PUBLIC_API_URL: z.preprocess(
     normalizeUrl,
-    z.string().url().default('http://localhost:4000'),
+    z.string().default('http://localhost:4000'),
   ),
 });
 
