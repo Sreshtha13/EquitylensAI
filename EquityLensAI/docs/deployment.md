@@ -31,7 +31,7 @@ Current migration files:
 
 1. In Render, create a **New > Web Service** connected to this Git repository.
 2. Set **Root Directory** to `EquityLensAI` (relative to the Git repository root).
-3. Choose the Node runtime and Node.js 20 or newer.
+3. Choose the Node runtime and Node.js 22 or newer. The repository pins Node 22 because `yahoo-finance2` 4.x requires it.
 4. Configure:
 
    | Setting | Value |
@@ -65,7 +65,7 @@ The app currently permits requests from `.vercel.app` origins in its CORS callba
 
 1. In Vercel, **Add New > Project**, import the same Git repository.
 2. Set **Root Directory** to `EquityLensAI` (not `EquityLensAI/frontend`). This keeps the npm workspace root and `packages/shared` available to the build.
-3. Select the Next.js framework preset and Node.js 20 or newer.
+3. Select the Next.js framework preset and Node.js 22 or newer.
 4. Configure:
 
    | Setting | Value |
@@ -116,7 +116,7 @@ The app currently permits requests from `.vercel.app` origins in its CORS callba
 
 ## Additional deployment references
 
-- **Runtime:** Node.js `>= 20.0.0`
+- **Runtime:** Node.js `>= 22.0.0`
 - **Package Manager:** npm `>= 10.0.0`
 - **Database:** Supabase PostgreSQL instance (PostgREST API enabled)
 - **Containerization:** Docker Engine `>= 24.0` with Docker Compose V2
