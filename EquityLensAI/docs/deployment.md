@@ -36,7 +36,7 @@ Current migration files:
 
    | Setting | Value |
    |---|---|
-   | Build command | `npm ci && npm run build -w @equitylensai/shared && npm run build -w @equitylensai/backend` |
+   | Build command | `npm ci --include=dev && npm run build -w @equitylensai/shared && npm run build -w @equitylensai/backend` |
    | Start command | `npm run start -w @equitylensai/backend` |
    | Health check path | `/api/v1/health` |
 
@@ -70,7 +70,7 @@ The app currently permits requests from `.vercel.app` origins in its CORS callba
 
    | Setting | Value |
    |---|---|
-   | Install command | `npm ci` |
+   | Install command | `npm ci --include=dev` |
    | Build command | `npm run build -w @equitylensai/shared && npm run build -w @equitylensai/frontend` |
    | Output directory | Leave the Next.js default |
 
@@ -152,7 +152,7 @@ Migrations reside in `supabase/migrations/` ordered chronologically.
 
 ### Step 1: Install Dependencies
 ```bash
-npm ci
+npm ci --include=dev
 ```
 
 ### Step 2: Build Shared Package, Backend & Frontend

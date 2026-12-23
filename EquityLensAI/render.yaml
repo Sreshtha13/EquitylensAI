@@ -13,7 +13,7 @@ services:
     plan: starter
     region: oregon
     rootDir: EquityLensAI
-    buildCommand: npm ci && npm run build -w @equitylensai/shared && npm run build -w @equitylensai/backend
+    buildCommand: npm ci --include=dev && npm run build -w @equitylensai/shared && npm run build -w @equitylensai/backend
     startCommand: npm run start -w @equitylensai/backend
     healthCheckPath: /api/v1/health
     envVars:
@@ -78,7 +78,7 @@ services:
     plan: starter
     region: oregon
     rootDir: EquityLensAI
-    buildCommand: npm ci && npm run build -w @equitylensai/shared && npm run build -w @equitylensai/frontend
+    buildCommand: npm ci --include=dev && npm run build -w @equitylensai/shared && npm run build -w @equitylensai/frontend
     startCommand: npm run start -w @equitylensai/frontend
     healthCheckPath: /
     envVars:
