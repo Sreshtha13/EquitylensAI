@@ -18,6 +18,7 @@ export class ApiClientError extends Error {
 }
 
 let authToken: string | null = null;
+let refreshToken: string | null = null;
 
 export function setAuthToken(token: string | null): void {
   authToken = token;
@@ -30,12 +31,41 @@ export function setAuthToken(token: string | null): void {
   }
 }
 
+export function setRefreshToken(token: string | null): void {
+  refreshToken = token;
+  if (typeof window !== 'undefined') {
+    if (token) {
+      localStorage.setItem('equitylensai_refresh_token', token);
+    } else {
+      localStorage.removeItem('equitylensai_refresh_token');
+    }
+  }
+}
+
+export function setAuthSession(access: string | null, refresh?: string | null): void {
+  setAuthToken(access);
+  if (refresh !== undefined) {
+    setRefreshToken(refresh);
+  }
+  if (!access) {
+    setRefreshToken(null);
+  }
+}
+
 export function getAuthToken(): string | null {
   if (authToken) return authToken;
   if (typeof window !== 'undefined') {
     authToken = localStorage.getItem('equitylensai_token');
   }
   return authToken;
+}
+
+export function getRefreshToken(): string | null {
+  if (refreshToken) return refreshToken;
+  if (typeof window !== 'undefined') {
+    refreshToken = localStorage.getItem('equitylensai_refresh_token');
+  }
+  return refreshToken;
 }
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';

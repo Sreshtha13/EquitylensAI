@@ -1,13 +1,22 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { ApiClientError } from '@/services/api/client';
 
-export default function LoginPage() {
+function getSafeRedirect(value: string | null): string {
+  if (!value) return '/watchlists';
+  if (!value.startsWith('/') || value.startsWith('//') || value.includes('\\')) {
+    return '/watchlists';
+  }
+  return value;
+}
+
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { login } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -23,7 +32,7 @@ export default function LoginPage() {
 
     try {
       await login(email, password);
-      router.push('/watchlists');
+      router.push(getSafeRedirect(searchParams.get('redirect')));
     } catch (err: unknown) {
       if (err instanceof ApiClientError) {
         setError(err.message);
@@ -150,5 +159,19 @@ export default function LoginPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto flex w-full max-w-md flex-col justify-center px-6 py-16 sm:py-24">
+          <div className="h-80 animate-pulse rounded-2xl border border-white/10 bg-slate-900/70" />
+        </div>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   );
 }

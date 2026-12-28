@@ -5,12 +5,14 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   registerSchema,
   loginSchema,
+  refreshSessionSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
 } from '../validation/auth.js';
 import {
   register,
   login,
+  refreshSession,
   logout,
   getSession,
   forgotPassword,
@@ -23,6 +25,12 @@ export const authRouter = Router();
 
 authRouter.post('/register', authEndpointLimiter.middleware(), validate({ body: registerSchema }), asyncHandler(register));
 authRouter.post('/login', authEndpointLimiter.middleware(), validate({ body: loginSchema }), asyncHandler(login));
+authRouter.post(
+  '/refresh',
+  authEndpointLimiter.middleware(),
+  validate({ body: refreshSessionSchema }),
+  asyncHandler(refreshSession),
+);
 authRouter.post('/logout', asyncHandler(logout));
 authRouter.get('/session', requireAuth, asyncHandler(getSession));
 authRouter.post(

@@ -32,6 +32,10 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
 
   // If in test mode with mock token
   if (env.NODE_ENV === 'test' && token.startsWith('mock-token-')) {
+    const { isRevokedTestToken } = await import('../services/authService.js');
+    if (isRevokedTestToken(token)) {
+      return next(new AppError('UNAUTHORIZED', 'Invalid or expired session token', 401));
+    }
     const userId = token.replace('mock-token-', '');
     const { userRepository } = await import('../db/userRepository.js');
     const profile = await userRepository.getProfile(userId);

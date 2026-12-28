@@ -12,7 +12,13 @@ export function SiteHeader() {
   const { data: unreadData } = useUnreadNotificationsCount();
   const unreadCount = unreadData?.unreadCount ?? 0;
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setMobileNavOpen(false);
+    setDropdownOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -86,6 +92,22 @@ export function SiteHeader() {
         </div>
 
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-white/10 bg-white/5 text-slate-200 md:hidden"
+            aria-expanded={mobileNavOpen}
+            aria-controls="mobile-primary-nav"
+            aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            onClick={() => setMobileNavOpen((open) => !open)}
+          >
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              {mobileNavOpen ? (
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              ) : (
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+              )}
+            </svg>
+          </button>
           {isLoading ? (
             <div className="h-8 w-20 animate-pulse rounded-md bg-white/5" />
           ) : isAuthenticated ? (
@@ -356,6 +378,38 @@ export function SiteHeader() {
           )}
         </div>
       </div>
+      {mobileNavOpen && (
+        <nav
+          id="mobile-primary-nav"
+          className="border-t border-white/10 px-6 py-3 md:hidden"
+          aria-label="Primary"
+        >
+          <div className="flex flex-col gap-1">
+            {navLinks.map((link) => {
+              const isActive =
+                pathname === link.href || (link.href !== '/' && pathname.startsWith(link.href));
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`flex items-center justify-between rounded-md px-3 py-2 text-sm font-medium transition ${
+                    isActive
+                      ? 'bg-white/10 text-white'
+                      : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                  }`}
+                >
+                  <span>{link.label}</span>
+                  {link.badge !== undefined && (
+                    <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-sky-500 px-1 text-[10px] font-bold text-white leading-none">
+                      {link.badge}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      )}
     </header>
   );
 }

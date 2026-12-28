@@ -21,7 +21,13 @@ import type { PortfolioPerformanceRange, PortfolioHolding } from '@equitylensai/
 export default function PortfolioOverviewPage() {
   const { isAuthenticated, isLoading: isLoadingAuth } = useAuth();
 
-  const { data: portfolios = [], isLoading: isLoadingPortfolios } = usePortfolios();
+  const {
+    data: portfolios = [],
+    isLoading: isLoadingPortfolios,
+    isError: isPortfoliosError,
+    error: portfoliosError,
+    refetch: refetchPortfolios,
+  } = usePortfolios();
   const [activePortfolioId, setActivePortfolioId] = useState<string>('');
   const [timeRange, setTimeRange] = useState<PortfolioPerformanceRange>('1M');
 
@@ -85,6 +91,26 @@ export default function PortfolioOverviewPage() {
             Create Account
           </Link>
         </div>
+      </main>
+    );
+  }
+
+  if (isPortfoliosError) {
+    return (
+      <main className="mx-auto flex max-w-xl flex-col items-center justify-center gap-4 px-6 py-20 text-center">
+        <h1 className="text-2xl font-black text-white">Portfolios unavailable</h1>
+        <p className="text-sm text-rose-200">
+          {portfoliosError instanceof Error
+            ? portfoliosError.message
+            : 'Could not load portfolios from the server.'}
+        </p>
+        <button
+          type="button"
+          onClick={() => refetchPortfolios()}
+          className="rounded-xl bg-rose-500/20 px-4 py-2 text-xs font-semibold text-rose-100"
+        >
+          Retry
+        </button>
       </main>
     );
   }

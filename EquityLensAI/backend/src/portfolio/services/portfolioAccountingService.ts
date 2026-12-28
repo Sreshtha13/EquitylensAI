@@ -3,8 +3,17 @@ import type {
   PortfolioHolding,
   SupportedExchange,
   DataFreshness,
+  FxStatus,
 } from '@equitylensai/shared';
 import { AppError } from '../../utils/appError.js';
+
+export type HoldingFxObservation = {
+  rate: number | null;
+  status: FxStatus;
+  source: string;
+  observedAt: string | null;
+  isStale: boolean;
+};
 
 export interface ComputedPosition {
   symbol: string;
@@ -267,11 +276,19 @@ export class PortfolioAccountingService {
   buildHoldings(
     positions: Map<string, ComputedPosition>,
     quotesMap: Map<string, { price: number | null; freshness: DataFreshness; source: string; observedAt: string; isStale: boolean }>,
-    ratesMap: Map<string, number>, // quote currency -> base currency rate
+    ratesMap: Map<string, HoldingFxObservation>,
     baseCurrency: string,
-  ): { holdings: PortfolioHolding[]; unpricedCount: number; totalHoldingsMarketValue: number } {
+  ): {
+    holdings: PortfolioHolding[];
+    unpricedCount: number;
+    fxUnavailableCount: number;
+    staleFxCount: number;
+    totalHoldingsMarketValue: number;
+  } {
     const holdings: PortfolioHolding[] = [];
     let unpricedCount = 0;
+    let fxUnavailableCount = 0;
+    let staleFxCount = 0;
     let totalHoldingsMarketValue = 0;
 
     for (const [key, pos] of positions.entries()) {
@@ -280,24 +297,52 @@ export class PortfolioAccountingService {
 
       const quote = quotesMap.get(key);
       const rawPrice = quote?.price ?? null;
-      const unpriced = rawPrice === null || rawPrice === undefined;
-      if (unpriced) {
+      const quoteMissing = rawPrice === null || rawPrice === undefined;
+
+      const originalMarketValue = rawPrice !== null ? pos.quantity * rawPrice : null;
+      const identityFx: HoldingFxObservation = {
+        rate: 1.0,
+        status: 'VERIFIED',
+        source: 'identity',
+        observedAt: new Date().toISOString(),
+        isStale: false,
+      };
+      const fxObservation =
+        pos.currency === baseCurrency
+          ? identityFx
+          : (ratesMap.get(`${pos.currency}_${baseCurrency}`) ?? {
+              rate: null,
+              status: 'UNAVAILABLE' as const,
+              source: 'missing',
+              observedAt: null,
+              isStale: true,
+            });
+
+      const fxUsable =
+        (fxObservation.status === 'VERIFIED' || fxObservation.status === 'STALE') &&
+        fxObservation.rate !== null &&
+        fxObservation.rate > 0;
+      const fxRate = fxUsable ? fxObservation.rate : null;
+
+      if (!fxUsable) {
+        fxUnavailableCount++;
+      } else if (fxObservation.status === 'STALE') {
+        staleFxCount++;
+      }
+
+      const conversionBlocked = quoteMissing || !fxUsable;
+      if (conversionBlocked) {
         unpricedCount++;
       }
 
-      // Currency conversion factor (if holding currency != baseCurrency)
-      const fxRate = pos.currency === baseCurrency ? 1.0 : (ratesMap.get(`${pos.currency}_${baseCurrency}`) ?? 1.0);
-
-      const currentPrice = rawPrice !== null ? rawPrice * fxRate : null;
+      const currentPrice = rawPrice !== null && fxRate !== null ? rawPrice * fxRate : null;
       const marketValue = currentPrice !== null ? pos.quantity * currentPrice : null;
 
       if (marketValue !== null) {
         totalHoldingsMarketValue += marketValue;
       }
 
-      // Unrealized P&L = Market Value - Remaining Cost Basis (converted)
-      // pos.totalCostBasis is in holding's transaction currency
-      const convertedCostBasis = pos.totalCostBasis * fxRate;
+      const convertedCostBasis = fxRate !== null ? pos.totalCostBasis * fxRate : pos.totalCostBasis;
       const unrealizedPnL = marketValue !== null ? marketValue - convertedCostBasis : null;
       const unrealizedPnLPercent =
         unrealizedPnL !== null && convertedCostBasis > 0
@@ -313,18 +358,26 @@ export class PortfolioAccountingService {
         averageBuyPrice: Number(pos.averageBuyPrice.toFixed(4)),
         totalCostBasis: Number(convertedCostBasis.toFixed(2)),
         currentPrice: currentPrice !== null ? Number(currentPrice.toFixed(2)) : null,
-        currency: baseCurrency,
+        currency: fxUsable ? baseCurrency : pos.currency,
+        originalCurrency: pos.currency,
+        originalCurrentPrice: rawPrice !== null ? Number(rawPrice.toFixed(4)) : null,
+        originalMarketValue: originalMarketValue !== null ? Number(originalMarketValue.toFixed(2)) : null,
+        originalCostBasis: Number(pos.totalCostBasis.toFixed(2)),
         marketValue: marketValue !== null ? Number(marketValue.toFixed(2)) : null,
         unrealizedPnL: unrealizedPnL !== null ? Number(unrealizedPnL.toFixed(2)) : null,
         unrealizedPnLPercent: unrealizedPnLPercent !== null ? Number(unrealizedPnLPercent.toFixed(2)) : null,
-        realizedPnL: Number((pos.realizedPnL * fxRate).toFixed(2)),
-        dividendIncome: Number((pos.dividendIncome * fxRate).toFixed(2)),
+        realizedPnL: Number((fxRate !== null ? pos.realizedPnL * fxRate : pos.realizedPnL).toFixed(2)),
+        dividendIncome: Number((fxRate !== null ? pos.dividendIncome * fxRate : pos.dividendIncome).toFixed(2)),
         allocationPercent: null, // calculated in second pass once total is known
         quoteFreshness: quote?.freshness ?? 'unavailable',
         quoteSource: quote?.source ?? null,
         quoteObservedAt: quote?.observedAt ?? null,
-        isStale: quote?.isStale ?? false,
-        unpriced,
+        isStale: Boolean(quote?.isStale) || fxObservation.status === 'STALE' || !fxUsable,
+        unpriced: conversionBlocked,
+        fxStatus: fxObservation.status,
+        fxRate,
+        fxSource: fxObservation.source,
+        fxObservedAt: fxObservation.observedAt,
       });
     }
 
@@ -343,6 +396,8 @@ export class PortfolioAccountingService {
     return {
       holdings,
       unpricedCount,
+      fxUnavailableCount,
+      staleFxCount,
       totalHoldingsMarketValue: Number(totalHoldingsMarketValue.toFixed(2)),
     };
   }

@@ -13,7 +13,7 @@ export default function AlertsPage() {
   const [selectedType, setSelectedType] = useState<AlertType | 'all'>('all');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
-  const { data, isLoading, refetch } = useAlerts(
+  const { data, isLoading, isError, error, refetch } = useAlerts(
     selectedType === 'all' ? {} : { alertType: selectedType },
   );
 
@@ -153,6 +153,20 @@ export default function AlertsPage() {
             {[1, 2, 3].map((i) => (
               <div key={i} className="h-44 rounded-2xl bg-white/5 animate-pulse" />
             ))}
+          </div>
+        ) : isError ? (
+          <div className="rounded-3xl border border-rose-500/20 bg-rose-950/20 p-8 text-center">
+            <h3 className="text-base font-bold text-white">Alerts unavailable</h3>
+            <p className="mt-2 text-xs text-rose-200">
+              {error instanceof Error ? error.message : 'Could not load alert rules.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="mt-5 rounded-xl bg-rose-500/20 px-4 py-2 text-xs font-semibold text-rose-100"
+            >
+              Retry
+            </button>
           </div>
         ) : rules.length === 0 ? (
           <div className="rounded-3xl border border-white/10 bg-slate-900/40 p-12 text-center">

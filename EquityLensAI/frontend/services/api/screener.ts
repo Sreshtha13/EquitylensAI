@@ -137,7 +137,10 @@ export function runScreener(input: {
   query?: string | undefined;
 }): Promise<ScreenerExecutionResponse> {
   return apiClient.post<ScreenerExecutionResponse>('/api/v1/screener/run', {
-    ...input.definition,
+    rootGroup: input.definition.rootGroup,
+    period: input.definition.period,
+    exchange: input.definition.exchange ?? null,
+    sort: input.definition.sort,
     ...(input.query ? { query: input.query } : {}),
   });
 }

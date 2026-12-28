@@ -4,6 +4,7 @@ import { marketCache } from '../market/cache/memoryCache.js';
 import { angelProvider } from '../market/providers/angel/index.js';
 import { alertScheduler } from '../alerts/services/alertScheduler.js';
 import { ingestionManager } from '../news/jobs/ingestionJob.js';
+import { DATABASE_PING_TIMEOUT_MS } from '../db/client.js';
 
 export type LivenessStatus = {
   status: 'ok';
@@ -61,64 +62,68 @@ export function getHealthStatus(): LivenessStatus {
   };
 }
 
+function isIsolatedTestMemoryAllowed(): boolean {
+  const env = getEnv();
+  return env.NODE_ENV === 'test' && !dbClient.isConfigured();
+}
+
 export async function getReadinessStatus(): Promise<ReadinessStatus> {
   const env = getEnv();
   const checks: ReadinessStatus['checks'] = {
-    database: { status: 'ok', message: 'In-memory multi-tenant store active' },
+    database: { status: 'error', message: 'Database connectivity has not been verified' },
     cache: { status: 'ok', message: 'Market memory cache operational' },
     memory: { status: 'ok', message: 'Heap usage within safe threshold' },
     backgroundWorkers: { status: 'ok', message: 'Background worker schedulers initialized' },
   };
 
-  // 1. Database readiness check
-  if (dbClient.isConfigured() && env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) {
-    try {
-      const pingUrl = `${env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/`;
-      const res = await fetch(pingUrl, {
-        headers: {
-          apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-        },
-        signal: AbortSignal.timeout(3000),
-      });
-
-      if (res.ok || res.status === 200 || res.status === 404) {
-        checks.database = { status: 'ok', message: 'Supabase PostgreSQL connected' };
-      } else {
-        checks.database = { status: 'degraded', message: `Supabase returned HTTP ${res.status}` };
-      }
-    } catch {
+  if (isIsolatedTestMemoryAllowed()) {
+    checks.database = {
+      status: 'ok',
+      message: 'Isolated test memory store active',
+    };
+  } else if (!dbClient.isConfigured()) {
+    checks.database = {
+      status: 'error',
+      message: 'Mandatory database dependency is not configured',
+    };
+  } else {
+    const ping = await dbClient.ping(DATABASE_PING_TIMEOUT_MS);
+    if (ping.ok) {
       checks.database = {
-        status: 'degraded',
-        message: 'Supabase unreachable within 3s timeout; operating on local fallback',
+        status: 'ok',
+        message: 'Database connectivity verified',
+      };
+    } else {
+      checks.database = {
+        status: 'error',
+        message: 'Database connectivity check failed or timed out',
       };
     }
   }
 
-  // 2. Memory check
   const mem = process.memoryUsage();
   const heapUsedMb = mem.heapUsed / (1024 * 1024);
   if (heapUsedMb > 1024) {
     checks.memory = { status: 'degraded', message: `High heap usage: ${Math.round(heapUsedMb)}MB` };
   }
 
-  // 3. Cache check
   const cacheStats = marketCache.getStats();
   if (cacheStats.size > 50_000) {
     checks.cache = { status: 'degraded', message: `High cache entry volume: ${cacheStats.size}` };
   }
 
-  // 4. Background workers
   const alertStatus = alertScheduler.getStatus();
   if (!alertStatus.isRunning && env.NODE_ENV === 'production') {
     checks.backgroundWorkers = { status: 'degraded', message: 'Alert scheduler is not running' };
   }
 
+  const databaseReady = checks.database.status === 'ok';
   const anyError = Object.values(checks).some((c) => c.status === 'error');
   const anyDegraded = Object.values(checks).some((c) => c.status === 'degraded');
 
   return {
-    ready: !anyError,
-    status: anyError ? 'not_ready' : anyDegraded ? 'degraded' : 'ready',
+    ready: databaseReady && !anyError,
+    status: !databaseReady || anyError ? 'not_ready' : anyDegraded ? 'degraded' : 'ready',
     service: 'equitylensai-api',
     timestamp: new Date().toISOString(),
     checks,
@@ -130,6 +135,14 @@ export async function getDependenciesStatus(): Promise<DependenciesStatus> {
   const alertStatus = alertScheduler.getStatus();
   const newsStatus = await ingestionManager.getStatus();
 
+  let databaseStatus: DependencyDetail['status'] = 'unconfigured';
+  if (dbClient.isConfigured()) {
+    const ping = await dbClient.ping(DATABASE_PING_TIMEOUT_MS);
+    databaseStatus = ping.ok ? 'operational' : 'offline';
+  } else if (env.NODE_ENV === 'test') {
+    databaseStatus = 'degraded';
+  }
+
   return {
     service: 'equitylensai-api',
     timestamp: new Date().toISOString(),
@@ -137,10 +150,12 @@ export async function getDependenciesStatus(): Promise<DependenciesStatus> {
       database: {
         configured: Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY),
         type: 'Supabase PostgreSQL (PostgREST + RLS)',
-        status: env.SUPABASE_URL ? 'operational' : 'unconfigured',
-        description: env.SUPABASE_URL
+        status: databaseStatus,
+        description: dbClient.isConfigured()
           ? 'Cloud PostgreSQL managed via Supabase PostgREST'
-          : 'Local in-memory fallback active for development/testing',
+          : env.NODE_ENV === 'test'
+            ? 'Isolated in-memory store for automated tests'
+            : 'Database credentials are not configured',
       },
       marketDataPrimary: {
         configured: angelProvider.isConfigured(),

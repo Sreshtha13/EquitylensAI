@@ -1,5 +1,6 @@
-import { getEnv } from '../../config/index.js';
-import { logger } from '../../utils/logger.js';
+import { supabaseRest } from '../../db/postgrest.js';
+import { shouldUseMemoryPersistence } from '../../db/persistence.js';
+import { AppError } from '../../utils/appError.js';
 import type { ResearchNote, NoteTag } from '@equitylensai/shared';
 import type { ResearchNoteRow } from '../types.js';
 
@@ -12,41 +13,6 @@ class MemoryResearchNoteStore {
 }
 
 export const memoryResearchNoteStore = new MemoryResearchNoteStore();
-
-async function supabaseRest<T>(
-  resource: string,
-  init: RequestInit = {},
-): Promise<{ data: T | null; status: number; ok: boolean }> {
-  const env = getEnv();
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
-    return { data: null, status: 503, ok: false };
-  }
-
-  const url = `${env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/${resource}`;
-  const headers = new Headers(init.headers);
-  headers.set('apikey', env.SUPABASE_SERVICE_ROLE_KEY);
-  headers.set('Authorization', `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`);
-  headers.set('Content-Type', 'application/json');
-
-  try {
-    const res = await fetch(url, {
-      ...init,
-      headers,
-      signal: init.signal ?? AbortSignal.timeout(10_000),
-    });
-
-    if (!res.ok) {
-      return { data: null, status: res.status, ok: false };
-    }
-
-    const text = await res.text();
-    const data = text.trim().length > 0 ? (JSON.parse(text) as T) : null;
-    return { data, status: res.status, ok: true };
-  } catch (error) {
-    logger.debug({ error, resource }, 'Supabase PostgREST request failed, using memory store');
-    return { data: null, status: 500, ok: false };
-  }
-}
 
 function mapRowToDomain(row: ResearchNoteRow): ResearchNote {
   return {
@@ -64,36 +30,39 @@ function mapRowToDomain(row: ResearchNoteRow): ResearchNote {
 
 export class ResearchNoteRepository {
   async listByProject(projectId: string, userId: string): Promise<ResearchNote[]> {
+    if (shouldUseMemoryPersistence()) {
+      return Array.from(memoryResearchNoteStore.notes.values())
+        .filter((n) => n.researchProjectId === projectId && n.userId === userId)
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    }
+
     const res = await supabaseRest<ResearchNoteRow[]>(
       `research_notes?research_project_id=eq.${encodeURIComponent(projectId)}&user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc`,
     );
-
-    if (res.ok && res.data) {
-      return res.data.map(mapRowToDomain);
-    }
-
-    return Array.from(memoryResearchNoteStore.notes.values())
-      .filter((n) => n.researchProjectId === projectId && n.userId === userId)
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return (res.data ?? []).map(mapRowToDomain);
   }
 
   async getById(id: string, userId: string): Promise<ResearchNote | null> {
+    if (shouldUseMemoryPersistence()) {
+      const item = memoryResearchNoteStore.notes.get(id);
+      if (item && item.userId === userId) {
+        return item;
+      }
+      return null;
+    }
+
     const res = await supabaseRest<ResearchNoteRow[]>(
       `research_notes?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}&limit=1`,
     );
-
-    if (res.ok && res.data && res.data[0]) {
-      return mapRowToDomain(res.data[0]);
-    }
-
-    const item = memoryResearchNoteStore.notes.get(id);
-    if (item && item.userId === userId) {
-      return item;
-    }
-    return null;
+    return res.data?.[0] ? mapRowToDomain(res.data[0]) : null;
   }
 
   async create(note: ResearchNote): Promise<ResearchNote> {
+    if (shouldUseMemoryPersistence()) {
+      memoryResearchNoteStore.notes.set(note.id, note);
+      return note;
+    }
+
     const res = await supabaseRest<ResearchNoteRow[]>('research_notes', {
       method: 'POST',
       headers: { Prefer: 'return=representation' },
@@ -109,15 +78,10 @@ export class ResearchNoteRepository {
         updated_at: note.updatedAt,
       }),
     });
-
-    if (res.ok && res.data && res.data[0]) {
-      const created = mapRowToDomain(res.data[0]);
-      memoryResearchNoteStore.notes.set(created.id, created);
-      return created;
+    if (!res.data?.[0]) {
+      throw new AppError('PERSISTENCE_FAILED', 'Research note write was not confirmed by the database', 502);
     }
-
-    memoryResearchNoteStore.notes.set(note.id, note);
-    return note;
+    return mapRowToDomain(res.data[0]);
   }
 
   async update(
@@ -125,6 +89,20 @@ export class ResearchNoteRepository {
     userId: string,
     updates: Partial<Pick<ResearchNote, 'tag' | 'content'>>,
   ): Promise<ResearchNote | null> {
+    if (shouldUseMemoryPersistence()) {
+      const local = memoryResearchNoteStore.notes.get(id);
+      if (!local || local.userId !== userId) {
+        return null;
+      }
+      const updatedLocal: ResearchNote = {
+        ...local,
+        ...updates,
+        updatedAt: new Date().toISOString(),
+      };
+      memoryResearchNoteStore.notes.set(id, updatedLocal);
+      return updatedLocal;
+    }
+
     const payload: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
     };
@@ -139,45 +117,24 @@ export class ResearchNoteRepository {
         body: JSON.stringify(payload),
       },
     );
-
-    if (res.ok && res.data && res.data[0]) {
-      const updated = mapRowToDomain(res.data[0]);
-      memoryResearchNoteStore.notes.set(updated.id, updated);
-      return updated;
-    }
-
-    const local = memoryResearchNoteStore.notes.get(id);
-    if (!local || local.userId !== userId) {
-      return null;
-    }
-
-    const updatedLocal: ResearchNote = {
-      ...local,
-      ...updates,
-      updatedAt: new Date().toISOString(),
-    };
-    memoryResearchNoteStore.notes.set(id, updatedLocal);
-    return updatedLocal;
+    return res.data?.[0] ? mapRowToDomain(res.data[0]) : null;
   }
 
   async delete(id: string, userId: string): Promise<boolean> {
-    const res = await supabaseRest(
+    if (shouldUseMemoryPersistence()) {
+      const local = memoryResearchNoteStore.notes.get(id);
+      if (local && local.userId === userId) {
+        memoryResearchNoteStore.notes.delete(id);
+        return true;
+      }
+      return false;
+    }
+
+    await supabaseRest(
       `research_notes?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}`,
       { method: 'DELETE' },
     );
-
-    if (res.ok) {
-      memoryResearchNoteStore.notes.delete(id);
-      return true;
-    }
-
-    const local = memoryResearchNoteStore.notes.get(id);
-    if (local && local.userId === userId) {
-      memoryResearchNoteStore.notes.delete(id);
-      return true;
-    }
-
-    return false;
+    return true;
   }
 }
 

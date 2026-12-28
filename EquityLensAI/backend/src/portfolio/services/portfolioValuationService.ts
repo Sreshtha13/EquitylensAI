@@ -42,7 +42,16 @@ export class PortfolioValuationService {
       }
     >();
 
-    const ratesMap = new Map<string, number>();
+    const ratesMap = new Map<
+      string,
+      {
+        rate: number | null;
+        status: 'VERIFIED' | 'STALE' | 'UNAVAILABLE' | 'INVALID';
+        source: string;
+        observedAt: string | null;
+        isStale: boolean;
+      }
+    >();
 
     const quotePromises = activePositions.map(async (pos) => {
       const key = portfolioAccountingService.makeKey(pos.symbol, pos.exchange);
@@ -80,9 +89,22 @@ export class PortfolioValuationService {
             pos.currency as SupportedCurrency,
             portfolio.baseCurrency,
           );
-          ratesMap.set(`${pos.currency}_${portfolio.baseCurrency}`, rateObs.rate);
-        } catch {
-          ratesMap.set(`${pos.currency}_${portfolio.baseCurrency}`, 1.0);
+          ratesMap.set(`${pos.currency}_${portfolio.baseCurrency}`, {
+            rate: rateObs.rate,
+            status: rateObs.status,
+            source: rateObs.source,
+            observedAt: rateObs.observedAt,
+            isStale: rateObs.isStale,
+          });
+        } catch (err) {
+          logger.warn({ err, from: pos.currency, to: portfolio.baseCurrency }, 'FX observation failed');
+          ratesMap.set(`${pos.currency}_${portfolio.baseCurrency}`, {
+            rate: null,
+            status: 'UNAVAILABLE',
+            source: 'provider_failure',
+            observedAt: null,
+            isStale: true,
+          });
         }
       }
     });
@@ -90,7 +112,7 @@ export class PortfolioValuationService {
     await Promise.allSettled(quotePromises);
 
     // 2. Build holdings array
-    const { holdings, unpricedCount, totalHoldingsMarketValue } =
+    const { holdings, unpricedCount, fxUnavailableCount, staleFxCount, totalHoldingsMarketValue } =
       portfolioAccountingService.buildHoldings(
         ledger.positions,
         quotesMap,
@@ -116,9 +138,12 @@ export class PortfolioValuationService {
       valuationStatus = 'empty';
     } else if (unpricedCount === holdingsCount) {
       valuationStatus = 'unavailable';
-    } else if (unpricedCount > 0) {
+    } else if (unpricedCount > 0 || staleFxCount > 0) {
       valuationStatus = 'partial';
     }
+
+    const fxStatus: PortfolioSummary['fxStatus'] =
+      fxUnavailableCount > 0 ? 'UNAVAILABLE' : staleFxCount > 0 ? 'STALE' : 'VERIFIED';
 
     const valuationCoveragePercent =
       holdingsCount > 0
@@ -182,6 +207,8 @@ export class PortfolioValuationService {
       valuationCoveragePercent,
       unpricedHoldingsCount: unpricedCount,
       lastValuationAt: new Date().toISOString(),
+      fxStatus,
+      fxUnavailableHoldingsCount: fxUnavailableCount,
     };
 
     return {

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { SavedComparison } from '@equitylensai/shared';
+import { useAuth } from '@/hooks/useAuth';
 import {
   listSavedComparisons,
   deleteSavedComparison,
@@ -12,6 +13,7 @@ import {
 
 export default function SavedComparisonsPage() {
   const router = useRouter();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [comparisons, setComparisons] = useState<SavedComparison[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -33,8 +35,12 @@ export default function SavedComparisonsPage() {
   };
 
   useEffect(() => {
-    loadSaved();
-  }, []);
+    if (!isAuthenticated) {
+      setIsLoading(false);
+      return;
+    }
+    void loadSaved();
+  }, [isAuthenticated]);
 
   const handleDelete = async (id: string, name: string) => {
     if (!confirm(`Are you sure you want to delete comparison "${name}"?`)) return;
@@ -61,6 +67,31 @@ export default function SavedComparisonsPage() {
     const symsParam = comp.symbols.map((s) => `${s.symbol}:${s.exchange}`).join(',');
     router.push(`/compare?symbols=${encodeURIComponent(symsParam)}`);
   };
+
+  if (authLoading) {
+    return (
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+        <div className="h-64 rounded-xl border border-white/10 bg-slate-900/40 animate-pulse" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center px-6 py-20 text-center">
+        <h1 className="text-2xl font-bold text-white">Sign in to view saved comparisons</h1>
+        <p className="mt-2 text-sm text-slate-400">
+          Saved peer sets are private to your account and require an authenticated session.
+        </p>
+        <Link
+          href="/login?redirect=/compare/saved"
+          className="mt-6 rounded-xl bg-sky-500 px-6 py-2.5 text-sm font-bold text-slate-950 hover:bg-sky-400 transition"
+        >
+          Sign In
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
@@ -96,8 +127,15 @@ export default function SavedComparisonsPage() {
       )}
 
       {error && (
-        <div className="rounded-lg border border-rose-500/20 bg-rose-950/20 p-3 text-xs text-rose-300">
-          {error}
+        <div className="rounded-lg border border-rose-500/20 bg-rose-950/20 p-3 text-xs text-rose-300 flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => void loadSaved()}
+            className="rounded-md border border-rose-400/30 px-2 py-1 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/10"
+          >
+            Retry
+          </button>
         </div>
       )}
 
@@ -105,7 +143,7 @@ export default function SavedComparisonsPage() {
         <div className="h-64 rounded-xl border border-white/10 bg-slate-900/40 flex items-center justify-center text-xs text-slate-400 animate-pulse">
           Loading saved peer comparison configurations...
         </div>
-      ) : comparisons.length === 0 ? (
+      ) : error ? null : comparisons.length === 0 ? (
         <div className="rounded-xl border border-white/10 bg-slate-900/40 p-12 text-center space-y-3">
           <div className="text-3xl">📁</div>
           <div className="text-sm font-semibold text-white">No saved comparisons found</div>

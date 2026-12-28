@@ -1,5 +1,5 @@
-import { getEnv } from '../../config/index.js';
-import { logger } from '../../utils/logger.js';
+import { supabaseRest } from '../../db/postgrest.js';
+import { shouldUseMemoryPersistence } from '../../db/persistence.js';
 import type { AlertRule, AlertEvent } from '@equitylensai/shared';
 import type { AlertRuleDbRow, AlertEventDbRow } from '../types.js';
 
@@ -17,40 +17,6 @@ class MemoryAlertStore {
 
 export const memoryAlertStore = new MemoryAlertStore();
 
-async function supabaseRest<T>(
-  resource: string,
-  init: RequestInit = {},
-): Promise<{ data: T | null; status: number; ok: boolean }> {
-  const env = getEnv();
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
-    return { data: null, status: 503, ok: false };
-  }
-
-  const url = `${env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/${resource}`;
-  const headers = new Headers(init.headers);
-  headers.set('apikey', env.SUPABASE_SERVICE_ROLE_KEY);
-  headers.set('Authorization', `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`);
-  headers.set('Content-Type', 'application/json');
-
-  try {
-    const res = await fetch(url, {
-      ...init,
-      headers,
-      signal: init.signal ?? AbortSignal.timeout(10_000),
-    });
-
-    if (!res.ok) {
-      return { data: null, status: res.status, ok: false };
-    }
-
-    const text = await res.text();
-    const data = text.trim().length > 0 ? (JSON.parse(text) as T) : null;
-    return { data, status: res.status, ok: true };
-  } catch (error) {
-    logger.debug({ error, resource }, 'Supabase PostgREST request failed, using memory store');
-    return { data: null, status: 500, ok: false };
-  }
-}
 
 function mapRuleRowToDomain(row: AlertRuleDbRow): AlertRule {
   return {
@@ -95,8 +61,7 @@ export const alertRepository = {
   async createRule(rule: AlertRule): Promise<AlertRule> {
     memoryAlertStore.rules.set(rule.id, rule);
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest('alert_rules', {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
@@ -125,14 +90,14 @@ export const alertRepository = {
   },
 
   async getRuleById(ruleId: string, userId: string): Promise<AlertRule | null> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const { data, ok } = await supabaseRest<AlertRuleDbRow[]>(
         `alert_rules?id=eq.${encodeURIComponent(ruleId)}&user_id=eq.${encodeURIComponent(userId)}&limit=1`,
       );
       if (ok && data && data.length > 0) {
         return mapRuleRowToDomain(data[0]!);
       }
+      return null;
     }
 
     const rule = memoryAlertStore.rules.get(ruleId);
@@ -152,8 +117,7 @@ export const alertRepository = {
       offset?: number | undefined;
     },
   ): Promise<{ rules: AlertRule[]; total: number }> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       let query = `alert_rules?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc`;
       if (filters?.alertType) {
         query += `&alert_type=eq.${encodeURIComponent(filters.alertType)}`;
@@ -178,6 +142,7 @@ export const alertRepository = {
         const rules = data.map(mapRuleRowToDomain);
         return { rules, total: rules.length };
       }
+      return { rules: [], total: 0 };
     }
 
     let rules = Array.from(memoryAlertStore.rules.values()).filter((r) => r.userId === userId);
@@ -218,8 +183,7 @@ export const alertRepository = {
 
     memoryAlertStore.rules.set(ruleId, updated);
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const dbUpdates: Partial<AlertRuleDbRow> = {
         updated_at: updated.updatedAt,
       };
@@ -261,8 +225,7 @@ export const alertRepository = {
       }
     }
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest(
         `alert_rules?id=eq.${encodeURIComponent(ruleId)}&user_id=eq.${encodeURIComponent(userId)}`,
         {
@@ -275,8 +238,7 @@ export const alertRepository = {
   },
 
   async getAllEnabledRules(options?: { alertType?: string | undefined }): Promise<AlertRule[]> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       let query = `alert_rules?enabled=eq.true`;
       if (options?.alertType) {
         query += `&alert_type=eq.${encodeURIComponent(options.alertType)}`;
@@ -285,6 +247,7 @@ export const alertRepository = {
       if (ok && data) {
         return data.map(mapRuleRowToDomain);
       }
+      return [];
     }
 
     let rules = Array.from(memoryAlertStore.rules.values()).filter((r) => r.enabled);
@@ -295,14 +258,14 @@ export const alertRepository = {
   },
 
   async countActiveRulesByUser(userId: string): Promise<number> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const { data, ok } = await supabaseRest<Array<{ id: string }>>(
         `alert_rules?user_id=eq.${encodeURIComponent(userId)}&enabled=eq.true&select=id`,
       );
       if (ok && data) {
         return data.length;
       }
+      return 0;
     }
 
     return Array.from(memoryAlertStore.rules.values()).filter(
@@ -321,8 +284,7 @@ export const alertRepository = {
     memoryAlertStore.events.set(event.id, event);
     memoryAlertStore.eventsByDedupKey.set(event.deduplicationKey, event.id);
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const res = await supabaseRest<AlertEventDbRow[]>('alert_events', {
         method: 'POST',
         headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
@@ -352,14 +314,14 @@ export const alertRepository = {
   },
 
   async listEventsByRule(ruleId: string, userId: string, limit = 50): Promise<AlertEvent[]> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const { data, ok } = await supabaseRest<AlertEventDbRow[]>(
         `alert_events?rule_id=eq.${encodeURIComponent(ruleId)}&user_id=eq.${encodeURIComponent(userId)}&order=trigger_timestamp.desc&limit=${limit}`,
       );
       if (ok && data) {
         return data.map(mapEventRowToDomain);
       }
+      return [];
     }
 
     return Array.from(memoryAlertStore.events.values())
@@ -369,14 +331,14 @@ export const alertRepository = {
   },
 
   async listEventsByUser(userId: string, limit = 50): Promise<AlertEvent[]> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const { data, ok } = await supabaseRest<AlertEventDbRow[]>(
         `alert_events?user_id=eq.${encodeURIComponent(userId)}&order=trigger_timestamp.desc&limit=${limit}`,
       );
       if (ok && data) {
         return data.map(mapEventRowToDomain);
       }
+      return [];
     }
 
     return Array.from(memoryAlertStore.events.values())

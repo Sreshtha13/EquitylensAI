@@ -5,6 +5,29 @@ import Link from 'next/link';
 import type { NewsItem, GroundedAiSummary } from '@/types';
 import { summarizeNews } from '@/services/api/news';
 
+function sanitizeNewsText(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const stripped = value
+    .replace(/<script\b[\s\S]*?<\/script>/gi, '')
+    .replace(/<style\b[\s\S]*?<\/style>/gi, '')
+    .replace(/<\/?[a-zA-Z][^>]*>/g, ' ')
+    .replace(/<\/?[a-zA-Z][^>]*$/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!stripped || /^https?:\/\//i.test(stripped)) {
+    return null;
+  }
+
+  return stripped;
+}
+
 function formatRelativeTime(dateStr: string | null): string {
   if (!dateStr) return 'Recently published';
   const diffMs = Date.now() - new Date(dateStr).getTime();
@@ -75,14 +98,14 @@ export function NewsCard({ item }: { item: NewsItem }) {
             rel="noopener noreferrer"
             className="hover:underline focus:outline-none focus:ring-1 focus:ring-sky-500 rounded"
           >
-            {item.title}
+            {sanitizeNewsText(item.title) ?? item.title}
           </a>
         </h3>
 
         {/* Excerpt */}
-        {item.contentExcerpt && (
+        {sanitizeNewsText(item.contentExcerpt) && (
           <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-300">
-            {item.contentExcerpt}
+            {sanitizeNewsText(item.contentExcerpt)}
           </p>
         )}
 

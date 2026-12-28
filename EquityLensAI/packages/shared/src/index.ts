@@ -88,6 +88,7 @@ export type {
   PortfolioTransaction,
   PortfolioHolding,
   PortfolioSummary,
+  FxStatus,
   PortfolioAllocation,
   PortfolioPerformancePoint,
   PortfolioPerformance,

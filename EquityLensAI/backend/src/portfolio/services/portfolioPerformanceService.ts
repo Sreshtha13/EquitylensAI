@@ -7,7 +7,9 @@ import type {
 } from '@equitylensai/shared';
 import { MarketService } from '../../market/marketService.js';
 import { portfolioAccountingService } from './portfolioAccountingService.js';
+import { currencyService } from './currencyService.js';
 import { logger } from '../../utils/logger.js';
+import type { SupportedCurrency } from '@equitylensai/shared';
 
 export class PortfolioPerformanceService {
   private marketService = new MarketService();
@@ -171,6 +173,10 @@ export class PortfolioPerformanceService {
     const historyPoints: PortfolioPerformancePoint[] = [];
     const firstBenchmarkClose = dates.length > 0 ? (benchmarkHistoryMap.get(dates[0]!) ?? null) : null;
     let initialPortfolioValue = 0;
+    let pricedObservationCount = 0;
+    let totalObservationCount = 0;
+    let fxUnavailable = false;
+    let missingPrices = false;
 
     for (let i = 0; i < dates.length; i++) {
       const dateStr = dates[i]!;
@@ -181,6 +187,7 @@ export class PortfolioPerformanceService {
       let holdingsVal = 0;
       for (const [_key, pos] of ledger.positions.entries()) {
         if (pos.quantity <= 0.000001) continue;
+        totalObservationCount++;
         const prices = stockPriceHistory.get(pos.symbol);
         // Find close price on this date or latest prior date
         let closePrice = prices?.get(dateStr);
@@ -192,9 +199,31 @@ export class PortfolioPerformanceService {
           }
         }
 
-        // If no price found, fall back to average cost basis so position doesn't drop to 0
-        const priceToUse = closePrice ?? pos.averageBuyPrice;
-        holdingsVal += pos.quantity * priceToUse;
+        if (closePrice === undefined) {
+          missingPrices = true;
+          continue;
+        }
+
+        let convertedPrice = closePrice;
+        if (pos.currency !== portfolio.baseCurrency) {
+          const fx = await currencyService.getHistoricalRate(
+            pos.currency as SupportedCurrency,
+            portfolio.baseCurrency,
+            dateStr,
+          );
+          if (
+            (fx.status !== 'VERIFIED' && fx.status !== 'STALE') ||
+            fx.rate === null ||
+            fx.rate <= 0
+          ) {
+            fxUnavailable = true;
+            continue;
+          }
+          convertedPrice = closePrice * fx.rate;
+        }
+
+        holdingsVal += pos.quantity * convertedPrice;
+        pricedObservationCount++;
       }
 
       const totalVal = Number((holdingsVal + ledger.cashBalance).toFixed(2));
@@ -247,6 +276,22 @@ export class PortfolioPerformanceService {
     const alpha =
       benchmarkReturnPercent !== null ? Number((totalReturnPercent - benchmarkReturnPercent).toFixed(2)) : null;
 
+    if (missingPrices) {
+      calculationNotes.push(
+        'One or more holdings had no historical market price on a valuation date; those holdings were excluded rather than valued at cost.',
+      );
+    }
+    if (fxUnavailable) {
+      calculationNotes.push(
+        'One or more holdings required FX conversion without a verified historical rate; those converted values are unavailable.',
+      );
+    }
+
+    const valuationCoveragePercent =
+      totalObservationCount > 0
+        ? Number(((pricedObservationCount / totalObservationCount) * 100).toFixed(1))
+        : 100;
+
     return {
       portfolioId: portfolio.id,
       timeRange,
@@ -262,7 +307,7 @@ export class PortfolioPerformanceService {
         benchmarkReturnPercent,
         alpha,
       },
-      valuationCoveragePercent: 100,
+      valuationCoveragePercent,
       calculationNotes,
     };
   }

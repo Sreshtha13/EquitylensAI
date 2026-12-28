@@ -886,6 +886,8 @@ export type PortfolioTransaction = {
   updatedAt: string;
 };
 
+export type FxStatus = 'VERIFIED' | 'STALE' | 'UNAVAILABLE' | 'INVALID';
+
 export type PortfolioHolding = {
   symbol: string;
   exchange: SupportedExchange;
@@ -896,6 +898,10 @@ export type PortfolioHolding = {
   totalCostBasis: number;
   currentPrice: number | null;
   currency: string;
+  originalCurrency: string;
+  originalCurrentPrice: number | null;
+  originalMarketValue: number | null;
+  originalCostBasis: number;
   marketValue: number | null;
   unrealizedPnL: number | null;
   unrealizedPnLPercent: number | null;
@@ -907,6 +913,10 @@ export type PortfolioHolding = {
   quoteObservedAt: string | null;
   isStale: boolean;
   unpriced: boolean;
+  fxStatus: FxStatus;
+  fxRate: number | null;
+  fxSource: string | null;
+  fxObservedAt: string | null;
 };
 
 export type PortfolioSummary = {
@@ -930,6 +940,8 @@ export type PortfolioSummary = {
   valuationCoveragePercent: number;
   unpricedHoldingsCount: number;
   lastValuationAt: string;
+  fxStatus: FxStatus;
+  fxUnavailableHoldingsCount: number;
 };
 
 export type PortfolioAllocation = {

@@ -53,7 +53,7 @@ export const openApiSpec = {
     {
       name: 'Authentication',
       description:
-        'User registration, sign-in, token refresh, password recovery, and account management',
+        'User registration, sign-in, session lookup, password recovery, and account management',
     },
     {
       name: 'User Profile & Preferences',
@@ -89,6 +89,10 @@ export const openApiSpec = {
       description:
         'In-app notification delivery, unread counter badges, and alert preferences',
     },
+    { name: 'Portfolios', description: 'Portfolio tracking, transactions, valuation, and performance' },
+    { name: 'Alerts', description: 'User alert rules, evaluation, and event history' },
+    { name: 'Notifications', description: 'In-app notifications and delivery preferences' },
+    { name: 'Research', description: 'Research projects, notes, reports, and exports' },
   ],
   paths: {
     '/': {
@@ -167,9 +171,9 @@ export const openApiSpec = {
     '/api/v1/health': {
       get: {
         tags: ['System'],
-        summary: 'Health check probe',
+        summary: 'Liveness probe',
         description:
-          'Verifies backend process liveness. Does not call third-party market data providers, databases, or AI models, making it safe for container orchestrators and readiness probes.',
+          'Reports whether the API process is running. This endpoint does not verify database connectivity. Use /api/v1/health/ready for readiness.',
         parameters: [
           {
             $ref: '#/components/parameters/RequestIdHeader',
@@ -644,11 +648,13 @@ export const openApiSpec = {
         tags: ['Instruments'],
         summary: 'Trigger instrument master ingestion',
         description:
-          'Downloads latest Angel One scrip master, normalizes active equities and indices, and updates local cache.',
+          'Downloads latest Angel One scrip master, normalizes active equities and indices, and updates local cache. Requires authentication.',
+        security: [{ BearerAuth: [] }],
         responses: {
           '200': {
             description: 'Ingestion result',
           },
+          '401': { description: 'Unauthorized' },
         },
       },
     },
@@ -998,7 +1004,7 @@ export const openApiSpec = {
       get: {
         tags: ['Stock Screener'],
         summary: 'List authenticated user saved screens',
-        security: [{ BearerAuth: [] }, { CookieAuth: [] }],
+        security: [{ BearerAuth: [] }],
         responses: {
           '200': { description: 'List of saved screens' },
           '401': { description: 'Authentication required' },
@@ -1007,7 +1013,7 @@ export const openApiSpec = {
       post: {
         tags: ['Stock Screener'],
         summary: 'Create a saved screening strategy',
-        security: [{ BearerAuth: [] }, { CookieAuth: [] }],
+        security: [{ BearerAuth: [] }],
         requestBody: {
           required: true,
           content: {
@@ -1037,7 +1043,7 @@ export const openApiSpec = {
       get: {
         tags: ['Stock Screener'],
         summary: 'Get saved screening strategy by ID',
-        security: [{ BearerAuth: [] }, { CookieAuth: [] }],
+        security: [{ BearerAuth: [] }],
         parameters: [{ name: 'screenId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
         responses: {
           '200': { description: 'Saved screen details' },
@@ -1048,7 +1054,7 @@ export const openApiSpec = {
       patch: {
         tags: ['Stock Screener'],
         summary: 'Update saved screening strategy',
-        security: [{ BearerAuth: [] }, { CookieAuth: [] }],
+        security: [{ BearerAuth: [] }],
         parameters: [{ name: 'screenId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
         responses: {
           '200': { description: 'Saved screen updated successfully' },
@@ -1060,7 +1066,7 @@ export const openApiSpec = {
       delete: {
         tags: ['Stock Screener'],
         summary: 'Delete saved screening strategy',
-        security: [{ BearerAuth: [] }, { CookieAuth: [] }],
+        security: [{ BearerAuth: [] }],
         parameters: [{ name: 'screenId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
         responses: {
           '200': { description: 'Saved screen deleted' },
@@ -1074,7 +1080,7 @@ export const openApiSpec = {
       post: {
         tags: ['Stock Screener'],
         summary: 'Run saved strategy against current eligible market data',
-        security: [{ BearerAuth: [] }, { CookieAuth: [] }],
+        security: [{ BearerAuth: [] }],
         parameters: [{ name: 'screenId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
         responses: {
           '200': { description: 'Screen results and updated run metadata' },
@@ -1088,7 +1094,7 @@ export const openApiSpec = {
       post: {
         tags: ['Stock Screener'],
         summary: 'Duplicate an existing saved strategy',
-        security: [{ BearerAuth: [] }, { CookieAuth: [] }],
+        security: [{ BearerAuth: [] }],
         parameters: [{ name: 'screenId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
         responses: {
           '201': { description: 'Duplicated saved screen' },
@@ -1102,7 +1108,7 @@ export const openApiSpec = {
       get: {
         tags: ['Stock Screener'],
         summary: 'List user screening run history',
-        security: [{ BearerAuth: [] }, { CookieAuth: [] }],
+        security: [{ BearerAuth: [] }],
         responses: {
           '200': { description: 'List of executed screening runs' },
           '401': { description: 'Authentication required' },
@@ -1114,7 +1120,7 @@ export const openApiSpec = {
       get: {
         tags: ['Stock Screener'],
         summary: 'Get run execution record by ID',
-        security: [{ BearerAuth: [] }, { CookieAuth: [] }],
+        security: [{ BearerAuth: [] }],
         parameters: [{ name: 'runId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
         responses: {
           '200': { description: 'Run record details' },
@@ -1253,7 +1259,7 @@ export const openApiSpec = {
                 properties: {
                   email: { type: 'string', format: 'email', example: 'investor@example.com' },
                   password: { type: 'string', minLength: 8, example: 'SecurePassword123!' },
-                  fullName: { type: 'string', example: 'Aarav Sharma' },
+                  displayName: { type: 'string', example: 'Aarav Sharma' },
                 },
                 required: ['email', 'password'],
               },
@@ -1292,6 +1298,33 @@ export const openApiSpec = {
           '200': { description: 'Authenticated successfully' },
           '400': { description: 'Validation error' },
           '401': { description: 'Invalid credentials' },
+        },
+      },
+    },
+    '/api/v1/auth/refresh': {
+      post: {
+        tags: ['Authentication'],
+        summary: 'Refresh an access token',
+        description:
+          'Exchanges a refresh token for a new access token. Invalid or expired refresh tokens return HTTP 401.',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  refreshToken: { type: 'string' },
+                },
+                required: ['refreshToken'],
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Session refreshed' },
+          '400': { description: 'Validation error' },
+          '401': { description: 'Invalid or expired refresh token' },
         },
       },
     },
@@ -1336,7 +1369,9 @@ export const openApiSpec = {
       post: {
         tags: ['Authentication'],
         summary: 'Reset password with recovery token',
-        description: 'Updates user password using the token received in the reset email.',
+        description:
+          'Updates the user password. The recovery access token must be sent as a Bearer token. Missing tokens return HTTP 401.',
+        security: [{ BearerAuth: [] }],
         requestBody: {
           required: true,
           content: {
@@ -1345,50 +1380,34 @@ export const openApiSpec = {
                 type: 'object',
                 properties: {
                   password: { type: 'string', minLength: 8, example: 'NewSecurePassword123!' },
-                  accessToken: { type: 'string', example: 'recovery-token-jwt' },
                 },
-                required: ['password', 'accessToken'],
+                required: ['password'],
               },
             },
           },
         },
         responses: {
           '200': { description: 'Password reset successfully' },
-          '400': { description: 'Invalid or expired token' },
-        },
-      },
-    },
-    '/api/v1/auth/account': {
-      delete: {
-        tags: ['Authentication'],
-        summary: 'Delete user account',
-        description:
-          'Permanently deletes the authenticated user, cascading removal of profile, watchlists, favorites, and preferences.',
-        security: [{ BearerAuth: [] }],
-        responses: {
-          '200': { description: 'Account deleted permanently' },
-          '401': { description: 'Unauthorized' },
+          '400': { description: 'Validation error' },
+          '401': { description: 'Missing or invalid recovery token' },
         },
       },
     },
     '/api/v1/users/me': {
       get: {
         tags: ['User Profile & Preferences'],
-        summary: 'Get current user profile and preferences',
-        description:
-          'Returns profile details and application preferences for the authenticated user.',
+        summary: 'Get current user profile',
+        description: 'Returns the authenticated user profile.',
         security: [{ BearerAuth: [] }],
         responses: {
-          '200': { description: 'User profile and preferences' },
+          '200': { description: 'User profile' },
           '401': { description: 'Unauthorized' },
         },
       },
-    },
-    '/api/v1/users/me/profile': {
-      put: {
+      patch: {
         tags: ['User Profile & Preferences'],
         summary: 'Update user profile',
-        description: 'Updates full name, avatar URL, or bio for the authenticated user.',
+        description: 'Updates display name or avatar URL for the authenticated user.',
         security: [{ BearerAuth: [] }],
         requestBody: {
           required: true,
@@ -1397,16 +1416,11 @@ export const openApiSpec = {
               schema: {
                 type: 'object',
                 properties: {
-                  fullName: { type: 'string', example: 'Aarav Sharma' },
+                  displayName: { type: 'string', example: 'Aarav Sharma' },
                   avatarUrl: {
                     type: 'string',
                     nullable: true,
                     example: 'https://example.com/avatar.png',
-                  },
-                  bio: {
-                    type: 'string',
-                    nullable: true,
-                    example: 'Value investor focusing on Indian midcaps',
                   },
                 },
               },
@@ -1415,12 +1429,48 @@ export const openApiSpec = {
         },
         responses: {
           '200': { description: 'Profile updated successfully' },
+          '400': { description: 'Validation error' },
+          '401': { description: 'Unauthorized' },
+        },
+      },
+      delete: {
+        tags: ['Authentication'],
+        summary: 'Delete user account',
+        description:
+          'Permanently deletes the authenticated user after explicit DELETE_ACCOUNT confirmation.',
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['confirm'],
+                properties: {
+                  confirm: { type: 'string', enum: ['DELETE_ACCOUNT'] },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Account deleted permanently' },
+          '400': { description: 'Missing or invalid confirmation' },
           '401': { description: 'Unauthorized' },
         },
       },
     },
     '/api/v1/users/me/preferences': {
-      put: {
+      get: {
+        tags: ['User Profile & Preferences'],
+        summary: 'Get application preferences',
+        security: [{ BearerAuth: [] }],
+        responses: {
+          '200': { description: 'Current user preferences' },
+          '401': { description: 'Unauthorized' },
+        },
+      },
+      patch: {
         tags: ['User Profile & Preferences'],
         summary: 'Update application preferences',
         description:
@@ -1433,15 +1483,15 @@ export const openApiSpec = {
               schema: {
                 type: 'object',
                 properties: {
-                  defaultExchange: { type: 'string', enum: ['NSE', 'BSE'] },
+                  defaultExchange: { type: 'string', enum: ['NSE', 'BSE', 'US'] },
                   preferredCurrency: { type: 'string', enum: ['INR', 'USD'] },
-                  statementPeriod: { type: 'string', enum: ['annual', 'quarterly'] },
-                  landingPage: {
+                  preferredPeriod: { type: 'string', enum: ['annual', 'ttm'] },
+                  defaultLandingPage: {
                     type: 'string',
-                    enum: ['/dashboard', '/market', '/screener', '/research', '/watchlists'],
+                    enum: ['/watchlists', '/market', '/screener', '/research', '/favorites'],
                   },
                   theme: { type: 'string', enum: ['dark', 'light', 'system'] },
-                  tableDensity: { type: 'string', enum: ['compact', 'normal', 'comfortable'] },
+                  tableDensity: { type: 'string', enum: ['compact', 'comfortable'] },
                 },
               },
             },
@@ -1449,6 +1499,7 @@ export const openApiSpec = {
         },
         responses: {
           '200': { description: 'Preferences updated successfully' },
+          '400': { description: 'Validation error' },
           '401': { description: 'Unauthorized' },
         },
       },
@@ -1512,7 +1563,7 @@ export const openApiSpec = {
           '404': { description: 'Watchlist not found' },
         },
       },
-      put: {
+      patch: {
         tags: ['Watchlists'],
         summary: 'Update watchlist name and description',
         security: [{ BearerAuth: [] }],
@@ -1600,7 +1651,46 @@ export const openApiSpec = {
         },
       },
     },
-    '/api/v1/watchlists/{watchlistId}/items/{itemId}': {
+    '/api/v1/watchlists/{watchlistId}/items/reorder': {
+      patch: {
+        tags: ['Watchlists'],
+        summary: 'Reorder watchlist items',
+        description: 'Reorders instruments in a watchlist using an ordered symbols array.',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          {
+            name: 'watchlistId',
+            in: 'path',
+            required: true,
+            schema: { type: 'string', format: 'uuid' },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['symbols'],
+                properties: {
+                  symbols: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    example: ['RELIANCE', 'TCS'],
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Watchlist items reordered' },
+          '400': { description: 'Symbols array is required' },
+          '401': { description: 'Unauthorized' },
+        },
+      },
+    },
+    '/api/v1/watchlists/{watchlistId}/items/{symbol}': {
       delete: {
         tags: ['Watchlists'],
         summary: 'Remove item from watchlist',
@@ -1613,10 +1703,16 @@ export const openApiSpec = {
             schema: { type: 'string', format: 'uuid' },
           },
           {
-            name: 'itemId',
+            name: 'symbol',
             in: 'path',
             required: true,
-            schema: { type: 'string', format: 'uuid' },
+            schema: { type: 'string' },
+          },
+          {
+            name: 'exchange',
+            in: 'query',
+            required: false,
+            schema: { type: 'string', enum: ['NSE', 'BSE', 'US'] },
           },
         ],
         responses: {
@@ -1725,9 +1821,11 @@ export const openApiSpec = {
         tags: ['Market News & Corporate Announcements'],
         summary: 'Trigger news and announcements ingestion job',
         description:
-          'Executes idempotent ingestion cycle across all active news and exchange announcement providers.',
+          'Executes idempotent ingestion cycle across all active news and exchange announcement providers. Requires authentication.',
+        security: [{ BearerAuth: [] }],
         responses: {
           '200': { description: 'Ingestion outcome report' },
+          '401': { description: 'Unauthorized' },
         },
       },
     },
@@ -2046,6 +2144,652 @@ export const openApiSpec = {
           '201': { description: 'Saved comparison created' },
           '401': { description: 'Unauthorized' },
         },
+      },
+    },
+    '/api/v1/health/ready': {
+      get: {
+        tags: ['System'],
+        summary: 'Readiness probe',
+        description:
+          'Returns ready only when mandatory dependencies, including the database, are available. Optional cache or worker degradation does not by itself mark the service unready.',
+        responses: {
+          '200': { description: 'Application is ready to serve requests' },
+          '503': { description: 'A mandatory dependency is unavailable' },
+        },
+      },
+    },
+    '/api/v1/health/dependencies': {
+      get: {
+        tags: ['System'],
+        summary: 'Dependency status',
+        description: 'Returns sanitized dependency status without credentials or connection strings.',
+        responses: {
+          '200': { description: 'Dependency status payload' },
+        },
+      },
+    },
+    '/api/v1/metrics': {
+      get: {
+        tags: ['System'],
+        summary: 'Operational metrics',
+        responses: {
+          '200': { description: 'Process and HTTP metrics snapshot' },
+        },
+      },
+    },
+    '/api/v1/auth/session': {
+      get: {
+        tags: ['Authentication'],
+        summary: 'Get current authenticated session',
+        security: [{ BearerAuth: [] }],
+        responses: {
+          '200': { description: 'Authenticated user' },
+          '401': { description: 'Missing, invalid, or expired session' },
+        },
+      },
+    },
+    '/api/v1/news/{newsId}': {
+      get: {
+        tags: ['Market News & Corporate Announcements'],
+        summary: 'News item detail',
+        parameters: [{ name: 'newsId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'News item' },
+          '404': { description: 'News item not found' },
+        },
+      },
+    },
+    '/api/v1/news/{newsId}/summarize': {
+      get: {
+        tags: ['Market News & Corporate Announcements'],
+        summary: 'Grounded news summary',
+        parameters: [{ name: 'newsId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Summary generated from the stored news item' },
+          '404': { description: 'News item not found' },
+        },
+      },
+    },
+    '/api/v1/announcements/{announcementId}/summarize': {
+      get: {
+        tags: ['Market News & Corporate Announcements'],
+        summary: 'Grounded announcement summary',
+        parameters: [
+          { name: 'announcementId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': { description: 'Summary generated from the stored announcement' },
+          '404': { description: 'Announcement not found' },
+        },
+      },
+    },
+    '/api/v1/compare/saved/{id}': {
+      get: {
+        tags: ['Company Comparison & Peer Benchmarking'],
+        summary: 'Get a saved comparison',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Saved comparison' },
+          '401': { description: 'Unauthorized' },
+          '404': { description: 'Not found' },
+        },
+      },
+      patch: {
+        tags: ['Company Comparison & Peer Benchmarking'],
+        summary: 'Update a saved comparison',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Updated saved comparison' },
+          '401': { description: 'Unauthorized' },
+        },
+      },
+      delete: {
+        tags: ['Company Comparison & Peer Benchmarking'],
+        summary: 'Delete a saved comparison',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Deleted' },
+          '401': { description: 'Unauthorized' },
+        },
+      },
+    },
+    '/api/v1/compare/saved/{id}/duplicate': {
+      post: {
+        tags: ['Company Comparison & Peer Benchmarking'],
+        summary: 'Duplicate a saved comparison',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '201': { description: 'Duplicated comparison' },
+          '401': { description: 'Unauthorized' },
+        },
+      },
+    },
+    '/api/v1/compare/ai-analysis': {
+      post: {
+        tags: ['Company Comparison & Peer Benchmarking'],
+        summary: 'AI comparison analysis alias',
+        responses: {
+          '200': { description: 'Evidence-backed comparative synthesis' },
+        },
+      },
+    },
+    '/api/v1/portfolios': {
+      get: {
+        tags: ['Portfolios'],
+        summary: 'List portfolios',
+        security: [{ BearerAuth: [] }],
+        responses: {
+          '200': { description: 'Portfolio list' },
+          '401': { description: 'Unauthorized' },
+        },
+      },
+      post: {
+        tags: ['Portfolios'],
+        summary: 'Create a portfolio',
+        security: [{ BearerAuth: [] }],
+        responses: {
+          '201': { description: 'Portfolio created' },
+          '401': { description: 'Unauthorized' },
+        },
+      },
+    },
+    '/api/v1/portfolios/{portfolioId}': {
+      get: {
+        tags: ['Portfolios'],
+        summary: 'Get a portfolio',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'portfolioId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Portfolio detail' },
+          '401': { description: 'Unauthorized' },
+          '404': { description: 'Not found' },
+        },
+      },
+      patch: {
+        tags: ['Portfolios'],
+        summary: 'Update a portfolio',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'portfolioId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Updated portfolio' },
+          '401': { description: 'Unauthorized' },
+        },
+      },
+      delete: {
+        tags: ['Portfolios'],
+        summary: 'Delete a portfolio',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'portfolioId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Deleted' },
+          '401': { description: 'Unauthorized' },
+        },
+      },
+    },
+    '/api/v1/portfolios/{portfolioId}/holdings': {
+      get: {
+        tags: ['Portfolios'],
+        summary: 'Portfolio holdings with FX status',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'portfolioId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Holdings. Converted values are omitted when FX is unavailable.' },
+          '401': { description: 'Unauthorized' },
+        },
+      },
+    },
+    '/api/v1/portfolios/{portfolioId}/summary': {
+      get: {
+        tags: ['Portfolios'],
+        summary: 'Portfolio valuation summary',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'portfolioId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Summary including fxStatus' },
+          '401': { description: 'Unauthorized' },
+        },
+      },
+    },
+    '/api/v1/portfolios/{portfolioId}/allocation': {
+      get: {
+        tags: ['Portfolios'],
+        summary: 'Portfolio allocation',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'portfolioId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Allocation breakdown' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/portfolios/{portfolioId}/performance': {
+      get: {
+        tags: ['Portfolios'],
+        summary: 'Historical portfolio performance',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'portfolioId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Performance series. Coverage is reduced when prices or FX are unavailable.' },
+          '401': { description: 'Unauthorized' },
+        },
+      },
+    },
+    '/api/v1/portfolios/{portfolioId}/transactions': {
+      get: {
+        tags: ['Portfolios'],
+        summary: 'List portfolio transactions',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'portfolioId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Transactions' }, '401': { description: 'Unauthorized' } },
+      },
+      post: {
+        tags: ['Portfolios'],
+        summary: 'Record a portfolio transaction',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'portfolioId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '201': { description: 'Transaction recorded' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/portfolios/{portfolioId}/transactions/export': {
+      get: {
+        tags: ['Portfolios'],
+        summary: 'Export transactions as CSV',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'portfolioId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'CSV export' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/portfolios/{portfolioId}/transactions/{transactionId}': {
+      get: {
+        tags: ['Portfolios'],
+        summary: 'Get a transaction',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'portfolioId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'transactionId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'Transaction' }, '401': { description: 'Unauthorized' } },
+      },
+      patch: {
+        tags: ['Portfolios'],
+        summary: 'Update a transaction',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'portfolioId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'transactionId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'Updated transaction' }, '401': { description: 'Unauthorized' } },
+      },
+      delete: {
+        tags: ['Portfolios'],
+        summary: 'Delete a transaction',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'portfolioId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'transactionId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'Deleted' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/portfolios/{portfolioId}/import/preview': {
+      post: {
+        tags: ['Portfolios'],
+        summary: 'Preview a transaction import',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'portfolioId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Import preview' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/portfolios/{portfolioId}/import/confirm': {
+      post: {
+        tags: ['Portfolios'],
+        summary: 'Confirm a transaction import',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'portfolioId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Import committed' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/alerts/supported-types': {
+      get: {
+        tags: ['Alerts'],
+        summary: 'Supported alert types',
+        responses: { '200': { description: 'Alert type catalog' } },
+      },
+    },
+    '/api/v1/alerts': {
+      get: {
+        tags: ['Alerts'],
+        summary: 'List alert rules',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Alert rules' }, '401': { description: 'Unauthorized' } },
+      },
+      post: {
+        tags: ['Alerts'],
+        summary: 'Create an alert rule',
+        security: [{ BearerAuth: [] }],
+        responses: { '201': { description: 'Alert created' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/alerts/preview': {
+      post: {
+        tags: ['Alerts'],
+        summary: 'Preview an alert rule',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Preview result' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/alerts/evaluate': {
+      post: {
+        tags: ['Alerts'],
+        summary: 'Evaluate alert rules',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Evaluation result' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/alerts/scheduler-status': {
+      get: {
+        tags: ['Alerts'],
+        summary: 'Alert scheduler status',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Scheduler status' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/alerts/{alertId}': {
+      get: {
+        tags: ['Alerts'],
+        summary: 'Get an alert rule',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'alertId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Alert rule' }, '401': { description: 'Unauthorized' } },
+      },
+      patch: {
+        tags: ['Alerts'],
+        summary: 'Update an alert rule',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'alertId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Updated alert' }, '401': { description: 'Unauthorized' } },
+      },
+      delete: {
+        tags: ['Alerts'],
+        summary: 'Delete an alert rule',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'alertId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Deleted' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/alerts/{alertId}/enable': {
+      post: {
+        tags: ['Alerts'],
+        summary: 'Enable an alert rule',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'alertId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Enabled' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/alerts/{alertId}/disable': {
+      post: {
+        tags: ['Alerts'],
+        summary: 'Disable an alert rule',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'alertId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Disabled' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/alerts/{alertId}/events': {
+      get: {
+        tags: ['Alerts'],
+        summary: 'List alert events',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'alertId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Alert events' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/notifications': {
+      get: {
+        tags: ['Notifications'],
+        summary: 'List notifications',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Notifications' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/notifications/unread-count': {
+      get: {
+        tags: ['Notifications'],
+        summary: 'Unread notification count',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Unread count' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/notifications/read-all': {
+      patch: {
+        tags: ['Notifications'],
+        summary: 'Mark all notifications read',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Updated' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/notifications/preferences': {
+      get: {
+        tags: ['Notifications'],
+        summary: 'Get notification preferences',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Preferences' }, '401': { description: 'Unauthorized' } },
+      },
+      patch: {
+        tags: ['Notifications'],
+        summary: 'Update notification preferences',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Updated preferences' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/notifications/{notificationId}/read': {
+      patch: {
+        tags: ['Notifications'],
+        summary: 'Mark a notification read',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'notificationId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Updated' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/notifications/{notificationId}': {
+      delete: {
+        tags: ['Notifications'],
+        summary: 'Delete a notification',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'notificationId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Deleted' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/research/templates': {
+      get: {
+        tags: ['Research'],
+        summary: 'List research report templates',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Templates' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/research': {
+      get: {
+        tags: ['Research'],
+        summary: 'List research projects',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Projects' }, '401': { description: 'Unauthorized' } },
+      },
+      post: {
+        tags: ['Research'],
+        summary: 'Create a research project',
+        security: [{ BearerAuth: [] }],
+        responses: { '201': { description: 'Project created' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/research/{researchId}': {
+      get: {
+        tags: ['Research'],
+        summary: 'Get a research project',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'researchId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Project' }, '401': { description: 'Unauthorized' } },
+      },
+      patch: {
+        tags: ['Research'],
+        summary: 'Update a research project',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'researchId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Updated project' }, '401': { description: 'Unauthorized' } },
+      },
+      delete: {
+        tags: ['Research'],
+        summary: 'Delete a research project',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'researchId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Deleted' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/research/{researchId}/notes': {
+      get: {
+        tags: ['Research'],
+        summary: 'List research notes',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'researchId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Notes' }, '401': { description: 'Unauthorized' } },
+      },
+      post: {
+        tags: ['Research'],
+        summary: 'Create a research note',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'researchId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '201': { description: 'Note created' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/research/{researchId}/notes/{noteId}': {
+      patch: {
+        tags: ['Research'],
+        summary: 'Update a research note',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'researchId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'noteId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'Updated note' }, '401': { description: 'Unauthorized' } },
+      },
+      delete: {
+        tags: ['Research'],
+        summary: 'Delete a research note',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'researchId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'noteId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'Deleted' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/research/{researchId}/reports': {
+      get: {
+        tags: ['Research'],
+        summary: 'List research reports',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'researchId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Reports' }, '401': { description: 'Unauthorized' } },
+      },
+      post: {
+        tags: ['Research'],
+        summary: 'Create a research report',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'researchId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '201': { description: 'Report created' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/research/{researchId}/reports/{reportId}': {
+      get: {
+        tags: ['Research'],
+        summary: 'Get a research report',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'researchId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'reportId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'Report' }, '401': { description: 'Unauthorized' } },
+      },
+      patch: {
+        tags: ['Research'],
+        summary: 'Update a research report',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'researchId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'reportId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'Updated report' }, '401': { description: 'Unauthorized' } },
+      },
+      delete: {
+        tags: ['Research'],
+        summary: 'Delete a research report',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'researchId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'reportId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'Deleted' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/research/{researchId}/reports/{reportId}/generate-section': {
+      post: {
+        tags: ['Research'],
+        summary: 'Generate a report section',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'researchId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'reportId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'Generated section' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/research/{researchId}/reports/{reportId}/refresh': {
+      post: {
+        tags: ['Research'],
+        summary: 'Refresh a research report',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'researchId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'reportId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'Refresh diff' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/research/{researchId}/reports/{reportId}/versions': {
+      get: {
+        tags: ['Research'],
+        summary: 'List report versions',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'researchId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'reportId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'Versions' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/research/{researchId}/reports/{reportId}/export/pdf': {
+      get: {
+        tags: ['Research'],
+        summary: 'Export report PDF',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'researchId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'reportId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'PDF document' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/research/{researchId}/reports/{reportId}/export/csv': {
+      get: {
+        tags: ['Research'],
+        summary: 'Export report CSV',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'researchId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'reportId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'CSV document' }, '401': { description: 'Unauthorized' } },
       },
     },
   },

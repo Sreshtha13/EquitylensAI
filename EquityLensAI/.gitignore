@@ -28,3 +28,6 @@ Thumbs.db
 # Test artifacts
 tmp/
 .turbo/
+
+# Local Supabase CLI metadata
+supabase/.temp/

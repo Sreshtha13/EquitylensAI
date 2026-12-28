@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
 import {
@@ -26,7 +26,16 @@ function ResearchContent() {
   const urlSymbol = searchParams.get('symbol');
   const urlExchange = searchParams.get('exchange') || 'NSE';
 
+  const router = useRouter();
   const { isAuthenticated } = useAuth();
+
+  const openCreateWorkspace = () => {
+    if (!isAuthenticated) {
+      router.push('/login?redirect=/research');
+      return;
+    }
+    setIsCreateModalOpen(true);
+  };
   const [includeArchived, setIncludeArchived] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [projectSearchTerm, setProjectSearchTerm] = useState('');
@@ -128,7 +137,7 @@ function ResearchContent() {
             Report Templates
           </Link>
           <button
-            onClick={() => setIsCreateModalOpen(true)}
+            onClick={openCreateWorkspace}
             className="inline-flex items-center gap-2 rounded-2xl border border-sky-500/30 bg-sky-500 px-5 py-2.5 text-xs font-bold text-slate-950 shadow-lg shadow-sky-500/20 transition hover:bg-sky-400"
           >
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -222,7 +231,7 @@ function ResearchContent() {
                   : 'Start your first structured research workspace for any NSE or BSE listed company.'}
               </p>
               <button
-                onClick={() => setIsCreateModalOpen(true)}
+                onClick={openCreateWorkspace}
                 className="mt-6 inline-flex items-center gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-2 text-xs font-bold text-sky-300 transition hover:bg-sky-500/20"
               >
                 Create Workspace
@@ -281,9 +290,7 @@ function ResearchContent() {
 
             <div className="flex items-center gap-3">
               <button
-                onClick={() => {
-                  setIsCreateModalOpen(true);
-                }}
+                onClick={openCreateWorkspace}
                 className="rounded-xl border border-sky-500/30 bg-sky-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-sky-400"
               >
                 Create Workspace for {selectedStock.symbol}

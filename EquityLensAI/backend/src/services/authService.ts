@@ -45,6 +45,18 @@ interface SupabaseAuthResponse {
   created_at?: string;
 }
 
+const testPasswordStore = new Map<string, string>();
+const revokedTestTokens = new Set<string>();
+
+export function isRevokedTestToken(token: string): boolean {
+  return revokedTestTokens.has(token);
+}
+
+export function resetAuthTestState(): void {
+  testPasswordStore.clear();
+  revokedTestTokens.clear();
+}
+
 export class AuthService {
   async register(data: {
     email: string;
@@ -76,6 +88,7 @@ export class AuthService {
       };
       const session: AuthSession = {
         accessToken: `mock-token-${id}`,
+        refreshToken: `mock-refresh-${id}`,
         tokenType: 'bearer',
         expiresIn: 3600,
       };
@@ -90,6 +103,7 @@ export class AuthService {
       };
       await userRepository.upsertProfile(profile);
       await userRepository.getPreferences(id);
+      testPasswordStore.set(cleanEmail, data.password);
 
       return {
         user,
@@ -262,29 +276,28 @@ export class AuthService {
 
     // Test environment mock login
     if (env.NODE_ENV === 'test' && (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY)) {
-      const id = `test-user-${cleanEmail.replace(/[^a-z0-9]/gi, '')}`;
+      const storedPassword = testPasswordStore.get(cleanEmail);
+      const profile = Array.from(memoryStore.profiles.values()).find(
+        (item) => item.email.toLowerCase() === cleanEmail,
+      );
+      if (!profile || storedPassword !== data.password) {
+        throw new AppError('INVALID_CREDENTIALS', 'Invalid email or password', 401);
+      }
+
       const user: AuthUser = {
-        id,
+        id: profile.authUserId,
         email: cleanEmail,
-        displayName: 'Test User',
+        displayName: profile.displayName,
         emailConfirmed: true,
-        createdAt: new Date().toISOString(),
+        createdAt: profile.createdAt,
       };
       const session: AuthSession = {
-        accessToken: `mock-token-${id}`,
+        accessToken: `mock-token-${profile.authUserId}`,
+        refreshToken: `mock-refresh-${profile.authUserId}`,
         tokenType: 'bearer',
         expiresIn: 3600,
       };
-      const profile = (await userRepository.getProfile(id)) || {
-        id: crypto.randomUUID(),
-        authUserId: id,
-        email: cleanEmail,
-        displayName: 'Test User',
-        avatarUrl: null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      const preferences = await userRepository.getPreferences(id);
+      const preferences = await userRepository.getPreferences(profile.authUserId);
       return { user, session, profile, preferences };
     }
 
@@ -382,23 +395,96 @@ export class AuthService {
     };
   }
 
+  async refresh(refreshToken: string): Promise<AuthSession> {
+    const env = getEnv();
+    const cleanToken = refreshToken.trim();
+    if (!cleanToken) {
+      throw new AppError('UNAUTHORIZED', 'Refresh token is required', 401);
+    }
+
+    if (env.NODE_ENV === 'test' && (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY)) {
+      if (!cleanToken.startsWith('mock-refresh-') || revokedTestTokens.has(cleanToken)) {
+        throw new AppError('UNAUTHORIZED', 'Invalid or expired refresh token', 401);
+      }
+      const userId = cleanToken.replace('mock-refresh-', '');
+      const profile = await userRepository.getProfile(userId);
+      if (!profile) {
+        throw new AppError('UNAUTHORIZED', 'Invalid or expired refresh token', 401);
+      }
+      return {
+        accessToken: `mock-token-${userId}`,
+        refreshToken: cleanToken,
+        tokenType: 'bearer',
+        expiresIn: 3600,
+      };
+    }
+
+    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+      throw new AppError(
+        'DATABASE_NOT_CONFIGURED',
+        'Authentication service is not configured',
+        503,
+      );
+    }
+
+    const baseUrl = env.SUPABASE_URL.replace(/\/+$/, '');
+    const res = await fetch(`${baseUrl}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: {
+        apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ refresh_token: cleanToken }),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    const body = (await res.json().catch(() => ({}))) as SupabaseAuthResponse;
+    if (!res.ok || !body.access_token) {
+      throw new AppError('UNAUTHORIZED', 'Invalid or expired refresh token', 401);
+    }
+
+    return {
+      accessToken: body.access_token,
+      refreshToken: body.refresh_token ?? cleanToken,
+      expiresIn: body.expires_in ?? null,
+      tokenType: body.token_type ?? 'bearer',
+    };
+  }
+
   async logout(token?: string): Promise<void> {
     const env = getEnv();
+    if (token && env.NODE_ENV === 'test') {
+      revokedTestTokens.add(token);
+      if (token.startsWith('mock-token-')) {
+        revokedTestTokens.add(`mock-refresh-${token.replace('mock-token-', '')}`);
+      }
+    }
     if (!token || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
       return;
     }
 
     const baseUrl = env.SUPABASE_URL.replace(/\/+$/, '');
     try {
-      await fetch(`${baseUrl}/auth/v1/logout`, {
+      const response = await fetch(`${baseUrl}/auth/v1/logout`, {
         method: 'POST',
         headers: {
           apikey: env.SUPABASE_SERVICE_ROLE_KEY,
           Authorization: `Bearer ${token}`,
         },
+        signal: AbortSignal.timeout(10_000),
       });
-    } catch {
-      // Logout network failure is safely ignored
+      if (!response.ok && response.status !== 401 && response.status !== 403) {
+        throw new AppError('LOGOUT_FAILED', 'The identity provider could not invalidate the session', 502);
+      }
+    } catch (error) {
+      if (error instanceof AppError) {
+        throw error;
+      }
+      logger.error(
+        { errorName: error instanceof Error ? error.name : 'UnknownError' },
+        'Logout request to identity provider failed',
+      );
+      throw new AppError('LOGOUT_FAILED', 'The identity provider could not invalidate the session', 503);
     }
   }
 
@@ -407,29 +493,58 @@ export class AuthService {
     const cleanEmail = email.trim().toLowerCase();
 
     if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
-      // Prevent user enumeration in mock mode
-      return;
+      if (env.NODE_ENV === 'test') {
+        return;
+      }
+      throw new AppError(
+        'AUTH_NOT_CONFIGURED',
+        'Password recovery requires a configured identity provider',
+        503,
+      );
     }
 
     const baseUrl = env.SUPABASE_URL.replace(/\/+$/, '');
     try {
-      await fetch(`${baseUrl}/auth/v1/recover`, {
+      const response = await fetch(`${baseUrl}/auth/v1/recover`, {
         method: 'POST',
         headers: {
           apikey: env.SUPABASE_SERVICE_ROLE_KEY,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ email: cleanEmail }),
+        signal: AbortSignal.timeout(10_000),
       });
+      if (!response.ok && response.status >= 500) {
+        throw new AppError(
+          'PASSWORD_RECOVERY_UNAVAILABLE',
+          'Password recovery is temporarily unavailable',
+          503,
+        );
+      }
     } catch (error) {
-      logger.error({ error }, 'Password recovery request failed');
+      if (error instanceof AppError) {
+        throw error;
+      }
+      logger.error(
+        { errorName: error instanceof Error ? error.name : 'UnknownError' },
+        'Password recovery request failed',
+      );
+      throw new AppError(
+        'PASSWORD_RECOVERY_UNAVAILABLE',
+        'Password recovery is temporarily unavailable',
+        503,
+      );
     }
   }
 
   async resetPassword(token: string, newPassword: string): Promise<void> {
     const env = getEnv();
     if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
-      return;
+      throw new AppError(
+        'AUTH_NOT_CONFIGURED',
+        'Password reset requires a configured identity provider',
+        503,
+      );
     }
 
     const baseUrl = env.SUPABASE_URL.replace(/\/+$/, '');

@@ -1,5 +1,5 @@
-import { getEnv } from '../config/index.js';
-import { logger } from '../utils/logger.js';
+import { supabaseRest } from './postgrest.js';
+import { shouldUseMemoryPersistence } from './persistence.js';
 import { AppError } from '../utils/appError.js';
 import type {
   UserProfile,
@@ -107,48 +107,13 @@ class MemoryUserStore {
 export const memoryStore = new MemoryUserStore();
 
 // ─── Supabase PostgREST Client Helper ───
-async function supabaseRest<T>(
-  resource: string,
-  init: RequestInit = {},
-): Promise<{ data: T | null; status: number; ok: boolean }> {
-  const env = getEnv();
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
-    return { data: null, status: 503, ok: false };
-  }
-
-  const url = `${env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/${resource}`;
-  const headers = new Headers(init.headers);
-  headers.set('apikey', env.SUPABASE_SERVICE_ROLE_KEY);
-  headers.set('Authorization', `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`);
-  headers.set('Content-Type', 'application/json');
-
-  try {
-    const res = await fetch(url, {
-      ...init,
-      headers,
-      signal: init.signal ?? AbortSignal.timeout(10_000),
-    });
-
-    if (!res.ok) {
-      return { data: null, status: res.status, ok: false };
-    }
-
-    const text = await res.text();
-    const data = text.trim().length > 0 ? (JSON.parse(text) as T) : null;
-    return { data, status: res.status, ok: true };
-  } catch (error) {
-    logger.debug({ error, resource }, 'Supabase PostgREST request failed, using memory store');
-    return { data: null, status: 500, ok: false };
-  }
-}
 
 // ─── Repository Interface & Implementation ───
 
 export const userRepository = {
   // Profiles
   async getProfile(authUserId: string): Promise<UserProfile | null> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const { data, ok } = await supabaseRest<UserProfileDbRow[]>(
         `user_profiles?auth_user_id=eq.${encodeURIComponent(authUserId)}&limit=1`,
       );
@@ -166,16 +131,16 @@ export const userRepository = {
           };
         }
       }
+      return null;
     }
 
     return memoryStore.profiles.get(authUserId) ?? null;
   },
 
   async upsertProfile(profile: UserProfile): Promise<UserProfile> {
-    const env = getEnv();
     memoryStore.profiles.set(profile.authUserId, profile);
 
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest('user_profiles?on_conflict=auth_user_id', {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
@@ -195,8 +160,7 @@ export const userRepository = {
 
   async deleteProfile(authUserId: string): Promise<void> {
     memoryStore.profiles.delete(authUserId);
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest(`user_profiles?auth_user_id=eq.${encodeURIComponent(authUserId)}`, {
         method: 'DELETE',
       });
@@ -205,8 +169,7 @@ export const userRepository = {
 
   // Preferences
   async getPreferences(userId: string): Promise<UserPreferences> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const { data, ok } = await supabaseRest<UserPreferencesDbRow[]>(
         `user_preferences?user_id=eq.${encodeURIComponent(userId)}&limit=1`,
       );
@@ -225,6 +188,17 @@ export const userRepository = {
           };
         }
       }
+      const defaultPrefs: UserPreferences = {
+        userId,
+        defaultExchange: 'NSE',
+        preferredCurrency: 'INR',
+        preferredPeriod: 'annual',
+        defaultLandingPage: '/watchlists',
+        theme: 'dark',
+        tableDensity: 'comfortable',
+        updatedAt: new Date().toISOString(),
+      };
+      return defaultPrefs;
     }
 
     const cached = memoryStore.preferences.get(userId);
@@ -246,10 +220,9 @@ export const userRepository = {
   },
 
   async upsertPreferences(preferences: UserPreferences): Promise<UserPreferences> {
-    const env = getEnv();
     memoryStore.preferences.set(preferences.userId, preferences);
 
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest('user_preferences?on_conflict=user_id', {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
@@ -271,8 +244,7 @@ export const userRepository = {
 
   async deletePreferences(userId: string): Promise<void> {
     memoryStore.preferences.delete(userId);
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest(`user_preferences?user_id=eq.${encodeURIComponent(userId)}`, {
         method: 'DELETE',
       });
@@ -281,8 +253,7 @@ export const userRepository = {
 
   // Watchlists
   async listWatchlists(userId: string): Promise<WatchlistSummary[]> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const { data, ok } = await supabaseRest<WatchlistDbRow[]>(
         `watchlists?user_id=eq.${encodeURIComponent(userId)}&select=id,user_id,name,description,created_at,updated_at,watchlist_items(count)&order=created_at.asc`,
       );
@@ -297,6 +268,7 @@ export const userRepository = {
           updatedAt: row.updated_at,
         }));
       }
+      return [];
     }
 
     // In-memory lookup
@@ -324,8 +296,7 @@ export const userRepository = {
   },
 
   async getWatchlistById(userId: string, watchlistId: string): Promise<WatchlistRow | null> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const { data, ok } = await supabaseRest<WatchlistDbRow[]>(
         `watchlists?id=eq.${encodeURIComponent(watchlistId)}&user_id=eq.${encodeURIComponent(userId)}&limit=1`,
       );
@@ -342,6 +313,7 @@ export const userRepository = {
           };
         }
       }
+      return null;
     }
 
     const wl = memoryStore.watchlists.get(watchlistId);
@@ -355,7 +327,6 @@ export const userRepository = {
     userId: string,
     data: { name: string; description?: string | null },
   ): Promise<WatchlistRow> {
-    const env = getEnv();
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
 
@@ -370,7 +341,7 @@ export const userRepository = {
 
     memoryStore.watchlists.set(id, row);
 
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const res = await supabaseRest<WatchlistDbRow[]>('watchlists', {
         method: 'POST',
         headers: { Prefer: 'return=representation' },
@@ -396,6 +367,7 @@ export const userRepository = {
           };
         }
       }
+      throw new AppError('PERSISTENCE_FAILED', 'Watchlist write was not confirmed by the database', 502);
     }
 
     return row;
@@ -421,8 +393,7 @@ export const userRepository = {
 
     memoryStore.watchlists.set(watchlistId, updated);
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest(
         `watchlists?id=eq.${encodeURIComponent(watchlistId)}&user_id=eq.${encodeURIComponent(userId)}`,
         {
@@ -454,8 +425,7 @@ export const userRepository = {
       }
     }
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest(
         `watchlists?id=eq.${encodeURIComponent(watchlistId)}&user_id=eq.${encodeURIComponent(userId)}`,
         {
@@ -467,8 +437,7 @@ export const userRepository = {
 
   // Watchlist Items
   async listWatchlistItems(watchlistId: string): Promise<WatchlistItemRow[]> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const { data, ok } = await supabaseRest<WatchlistItemDbRow[]>(
         `watchlist_items?watchlist_id=eq.${encodeURIComponent(watchlistId)}&order=sort_order.asc,added_at.asc`,
       );
@@ -482,6 +451,7 @@ export const userRepository = {
           addedAt: r.added_at,
         }));
       }
+      return [];
     }
 
     const items: WatchlistItemRow[] = [];
@@ -511,8 +481,7 @@ export const userRepository = {
 
     memoryStore.watchlistItems.set(id, row);
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest('watchlist_items', {
         method: 'POST',
         headers: { Prefer: 'return=minimal' },
@@ -546,8 +515,7 @@ export const userRepository = {
       }
     }
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       let query = `watchlist_items?watchlist_id=eq.${encodeURIComponent(watchlistId)}&symbol=eq.${encodeURIComponent(cleanSym)}`;
       if (exchange) {
         query += `&exchange=eq.${encodeURIComponent(exchange)}`;
@@ -571,8 +539,7 @@ export const userRepository = {
       }
     }
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       for (const o of itemsOrder) {
         await supabaseRest(
           `watchlist_items?watchlist_id=eq.${encodeURIComponent(watchlistId)}&symbol=eq.${encodeURIComponent(o.symbol.toUpperCase())}`,
@@ -587,8 +554,7 @@ export const userRepository = {
 
   // Favorites
   async listFavorites(userId: string): Promise<FavoriteRow[]> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const { data, ok } = await supabaseRest<FavoriteDbRow[]>(
         `user_favorites?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc`,
       );
@@ -601,6 +567,7 @@ export const userRepository = {
           createdAt: r.created_at,
         }));
       }
+      return [];
     }
 
     const favs: FavoriteRow[] = [];
@@ -637,8 +604,7 @@ export const userRepository = {
 
     memoryStore.favorites.set(id, row);
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest('user_favorites?on_conflict=user_id%2Csymbol%2Cexchange', {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
@@ -667,8 +633,7 @@ export const userRepository = {
       }
     }
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       let query = `user_favorites?user_id=eq.${encodeURIComponent(userId)}&symbol=eq.${encodeURIComponent(cleanSym)}`;
       if (exchange) {
         query += `&exchange=eq.${encodeURIComponent(exchange)}`;
@@ -695,8 +660,7 @@ export const userRepository = {
     await this.deletePreferences(userId);
     await this.deleteProfile(userId);
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest(`user_favorites?user_id=eq.${encodeURIComponent(userId)}`, {
         method: 'DELETE',
       });

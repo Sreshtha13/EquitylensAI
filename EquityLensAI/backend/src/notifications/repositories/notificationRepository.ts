@@ -1,5 +1,5 @@
-import { getEnv } from '../../config/index.js';
-import { logger } from '../../utils/logger.js';
+import { supabaseRest } from '../../db/postgrest.js';
+import { shouldUseMemoryPersistence } from '../../db/persistence.js';
 import type {
   AppNotification,
   UserAlertPreferences,
@@ -50,40 +50,6 @@ class MemoryNotificationStore {
 
 export const memoryNotificationStore = new MemoryNotificationStore();
 
-async function supabaseRest<T>(
-  resource: string,
-  init: RequestInit = {},
-): Promise<{ data: T | null; status: number; ok: boolean }> {
-  const env = getEnv();
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
-    return { data: null, status: 503, ok: false };
-  }
-
-  const url = `${env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/${resource}`;
-  const headers = new Headers(init.headers);
-  headers.set('apikey', env.SUPABASE_SERVICE_ROLE_KEY);
-  headers.set('Authorization', `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`);
-  headers.set('Content-Type', 'application/json');
-
-  try {
-    const res = await fetch(url, {
-      ...init,
-      headers,
-      signal: init.signal ?? AbortSignal.timeout(10_000),
-    });
-
-    if (!res.ok) {
-      return { data: null, status: res.status, ok: false };
-    }
-
-    const text = await res.text();
-    const data = text.trim().length > 0 ? (JSON.parse(text) as T) : null;
-    return { data, status: res.status, ok: true };
-  } catch (error) {
-    logger.debug({ error, resource }, 'Supabase PostgREST request failed, using memory store');
-    return { data: null, status: 500, ok: false };
-  }
-}
 
 function mapNotificationRowToDomain(row: NotificationDbRow): AppNotification {
   return {
@@ -122,8 +88,7 @@ export const notificationRepository = {
   async createNotification(notification: AppNotification): Promise<AppNotification> {
     memoryNotificationStore.notifications.set(notification.id, notification);
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest('notifications', {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
@@ -159,8 +124,7 @@ export const notificationRepository = {
   ): Promise<{ items: AppNotification[]; total: number; unreadCount: number }> {
     const unreadCount = await this.getUnreadCount(userId);
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       let query = `notifications?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc`;
       if (options?.unreadOnly) {
         query += `&read=eq.false`;
@@ -182,6 +146,7 @@ export const notificationRepository = {
         const items = data.map(mapNotificationRowToDomain);
         return { items, total: items.length, unreadCount };
       }
+      return { items: [], total: 0, unreadCount: 0 };
     }
 
     let items = Array.from(memoryNotificationStore.notifications.values()).filter(
@@ -205,14 +170,14 @@ export const notificationRepository = {
   },
 
   async getUnreadCount(userId: string): Promise<number> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const { data, ok } = await supabaseRest<Array<{ id: string }>>(
         `notifications?user_id=eq.${encodeURIComponent(userId)}&read=eq.false&select=id`,
       );
       if (ok && data) {
         return data.length;
       }
+      return 0;
     }
 
     return Array.from(memoryNotificationStore.notifications.values()).filter(
@@ -227,8 +192,7 @@ export const notificationRepository = {
       existing.readAt = new Date().toISOString();
     }
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const { ok } = await supabaseRest(
         `notifications?id=eq.${encodeURIComponent(notificationId)}&user_id=eq.${encodeURIComponent(userId)}`,
         {
@@ -256,8 +220,7 @@ export const notificationRepository = {
       }
     }
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest(
         `notifications?user_id=eq.${encodeURIComponent(userId)}&read=eq.false`,
         {
@@ -281,8 +244,7 @@ export const notificationRepository = {
 
     memoryNotificationStore.notifications.delete(notificationId);
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest(
         `notifications?id=eq.${encodeURIComponent(notificationId)}&user_id=eq.${encodeURIComponent(userId)}`,
         {
@@ -295,8 +257,7 @@ export const notificationRepository = {
   },
 
   async getPreferences(userId: string): Promise<UserAlertPreferences> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const { data, ok } = await supabaseRest<UserAlertPreferencesDbRow[]>(
         `user_alert_preferences?user_id=eq.${encodeURIComponent(userId)}&limit=1`,
       );
@@ -317,6 +278,7 @@ export const notificationRepository = {
           updatedAt: row.updated_at,
         };
       }
+      return DEFAULT_PREFERENCES(userId);
     }
 
     if (!memoryNotificationStore.preferences.has(userId)) {
@@ -353,8 +315,7 @@ export const notificationRepository = {
 
     memoryNotificationStore.preferences.set(userId, updated);
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest('user_alert_preferences?on_conflict=user_id', {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },

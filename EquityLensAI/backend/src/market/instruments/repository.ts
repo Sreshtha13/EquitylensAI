@@ -248,29 +248,17 @@ export class InstrumentRepository {
       updated_at: new Date().toISOString(),
     }));
 
+    const { supabaseRest } = await import('../../db/postgrest.js');
     const BATCH_SIZE = 100;
     let synced = 0;
     for (let i = 0; i < rows.length; i += BATCH_SIZE) {
       const batch = rows.slice(i, i + BATCH_SIZE);
-      const url = `${env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/market_instruments?on_conflict=exchange,symbol`;
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: {
-            apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-            Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-            'Content-Type': 'application/json',
-            Prefer: 'resolution=merge-duplicates,return=minimal',
-          },
-          body: JSON.stringify(batch),
-          signal: AbortSignal.timeout(15_000),
-        });
-        if (res.ok) {
-          synced += batch.length;
-        }
-      } catch (err) {
-        logger.warn({ err, batchIndex: i }, 'Failed to sync instrument batch to Supabase');
-      }
+      await supabaseRest('market_instruments?on_conflict=exchange,symbol', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(batch),
+      });
+      synced += batch.length;
     }
 
     logger.info({ synced, total: this.instruments.length }, 'Synced security master to PostgreSQL');

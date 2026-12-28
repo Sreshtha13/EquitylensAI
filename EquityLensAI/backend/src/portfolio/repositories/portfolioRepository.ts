@@ -1,5 +1,5 @@
-import { getEnv } from '../../config/index.js';
-import { logger } from '../../utils/logger.js';
+import { supabaseRest } from '../../db/postgrest.js';
+import { shouldUseMemoryPersistence } from '../../db/persistence.js';
 import type {
   Portfolio,
   PortfolioTransaction,
@@ -26,40 +26,6 @@ class MemoryPortfolioStore {
 
 export const memoryPortfolioStore = new MemoryPortfolioStore();
 
-async function supabaseRest<T>(
-  resource: string,
-  init: RequestInit = {},
-): Promise<{ data: T | null; status: number; ok: boolean }> {
-  const env = getEnv();
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
-    return { data: null, status: 503, ok: false };
-  }
-
-  const url = `${env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/${resource}`;
-  const headers = new Headers(init.headers);
-  headers.set('apikey', env.SUPABASE_SERVICE_ROLE_KEY);
-  headers.set('Authorization', `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`);
-  headers.set('Content-Type', 'application/json');
-
-  try {
-    const res = await fetch(url, {
-      ...init,
-      headers,
-      signal: init.signal ?? AbortSignal.timeout(10_000),
-    });
-
-    if (!res.ok) {
-      return { data: null, status: res.status, ok: false };
-    }
-
-    const text = await res.text();
-    const data = text.trim().length > 0 ? (JSON.parse(text) as T) : null;
-    return { data, status: res.status, ok: true };
-  } catch (error) {
-    logger.debug({ error, resource }, 'Supabase PostgREST request failed, using memory store');
-    return { data: null, status: 500, ok: false };
-  }
-}
 
 function mapPortfolioRowToDomain(row: PortfolioDbRow): Portfolio {
   return {
@@ -118,14 +84,14 @@ export const portfolioRepository = {
   // ─── Portfolios ────────────────────────────────────────────────────────────
 
   async listByUser(userId: string): Promise<Portfolio[]> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const { data, ok } = await supabaseRest<PortfolioDbRow[]>(
         `portfolios?user_id=eq.${encodeURIComponent(userId)}&order=created_at.asc`,
       );
       if (ok && data) {
         return data.map(mapPortfolioRowToDomain);
       }
+      return [];
     }
 
     return Array.from(memoryPortfolioStore.portfolios.values())
@@ -134,14 +100,14 @@ export const portfolioRepository = {
   },
 
   async getById(id: string, userId: string): Promise<Portfolio | null> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const { data, ok } = await supabaseRest<PortfolioDbRow[]>(
         `portfolios?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}&limit=1`,
       );
       if (ok && data && data.length > 0 && data[0]) {
         return mapPortfolioRowToDomain(data[0]);
       }
+      return null;
     }
 
     const item = memoryPortfolioStore.portfolios.get(id);
@@ -152,10 +118,9 @@ export const portfolioRepository = {
   },
 
   async create(portfolio: Portfolio): Promise<Portfolio> {
-    const env = getEnv();
     memoryPortfolioStore.portfolios.set(portfolio.id, portfolio);
 
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest('portfolios', {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
@@ -191,8 +156,7 @@ export const portfolioRepository = {
 
     memoryPortfolioStore.portfolios.set(id, updated);
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest(
         `portfolios?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}`,
         {
@@ -224,8 +188,7 @@ export const portfolioRepository = {
       }
     }
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest(
         `portfolios?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}`,
         { method: 'DELETE' },
@@ -247,8 +210,7 @@ export const portfolioRepository = {
       offset?: number | undefined;
     },
   ): Promise<{ transactions: PortfolioTransaction[]; total: number }> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       let query = `portfolio_transactions?portfolio_id=eq.${encodeURIComponent(portfolioId)}&user_id=eq.${encodeURIComponent(userId)}`;
       if (options?.symbol) {
         query += `&symbol=eq.${encodeURIComponent(options.symbol.toUpperCase())}`;
@@ -272,6 +234,7 @@ export const portfolioRepository = {
           total: data.length, // approximation if headers count not parsed
         };
       }
+      return { transactions: [], total: 0 };
     }
 
     const all = Array.from(memoryPortfolioStore.transactions.values())
@@ -292,14 +255,14 @@ export const portfolioRepository = {
   },
 
   async getAllTransactionsForPortfolio(portfolioId: string): Promise<PortfolioTransaction[]> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const { data, ok } = await supabaseRest<PortfolioTransactionDbRow[]>(
         `portfolio_transactions?portfolio_id=eq.${encodeURIComponent(portfolioId)}&order=trade_date.asc,created_at.asc`,
       );
       if (ok && data) {
         return data.map(mapTransactionRowToDomain);
       }
+      return [];
     }
 
     return Array.from(memoryPortfolioStore.transactions.values())
@@ -313,14 +276,14 @@ export const portfolioRepository = {
     portfolioId: string,
     userId: string,
   ): Promise<PortfolioTransaction | null> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       const { data, ok } = await supabaseRest<PortfolioTransactionDbRow[]>(
         `portfolio_transactions?id=eq.${encodeURIComponent(id)}&portfolio_id=eq.${encodeURIComponent(portfolioId)}&user_id=eq.${encodeURIComponent(userId)}&limit=1`,
       );
       if (ok && data && data.length > 0 && data[0]) {
         return mapTransactionRowToDomain(data[0]);
       }
+      return null;
     }
 
     const tx = memoryPortfolioStore.transactions.get(id);
@@ -337,8 +300,7 @@ export const portfolioRepository = {
   ): Promise<PortfolioTransaction> {
     memoryPortfolioStore.transactions.set(transaction.id, { ...transaction, userId });
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest('portfolio_transactions', {
         method: 'POST',
         headers: { Prefer: 'return=minimal' },
@@ -377,8 +339,7 @@ export const portfolioRepository = {
       memoryPortfolioStore.transactions.set(tx.id, { ...tx, userId });
     }
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test' && transactions.length > 0) {
+    if (!shouldUseMemoryPersistence() && transactions.length > 0) {
       await supabaseRest('portfolio_transactions', {
         method: 'POST',
         headers: { Prefer: 'return=minimal' },
@@ -428,8 +389,7 @@ export const portfolioRepository = {
 
     memoryPortfolioStore.transactions.set(id, { ...updated, userId });
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest(
         `portfolio_transactions?id=eq.${encodeURIComponent(id)}&portfolio_id=eq.${encodeURIComponent(portfolioId)}&user_id=eq.${encodeURIComponent(userId)}`,
         {
@@ -465,8 +425,7 @@ export const portfolioRepository = {
 
     memoryPortfolioStore.transactions.delete(id);
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest(
         `portfolio_transactions?id=eq.${encodeURIComponent(id)}&portfolio_id=eq.${encodeURIComponent(portfolioId)}&user_id=eq.${encodeURIComponent(userId)}`,
         { method: 'DELETE' },
@@ -481,8 +440,7 @@ export const portfolioRepository = {
   async saveSnapshot(snapshot: PortfolioSnapshot): Promise<PortfolioSnapshot> {
     memoryPortfolioStore.snapshots.set(snapshot.id, snapshot);
 
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       await supabaseRest('portfolio_snapshots?on_conflict=portfolio_id,valuation_date', {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
@@ -511,8 +469,7 @@ export const portfolioRepository = {
     fromDate?: string,
     toDate?: string,
   ): Promise<PortfolioSnapshot[]> {
-    const env = getEnv();
-    if (env.NODE_ENV !== 'test') {
+    if (!shouldUseMemoryPersistence()) {
       let query = `portfolio_snapshots?portfolio_id=eq.${encodeURIComponent(portfolioId)}`;
       if (fromDate) query += `&valuation_date=gte.${fromDate}`;
       if (toDate) query += `&valuation_date=lte.${toDate}`;
@@ -522,6 +479,7 @@ export const portfolioRepository = {
       if (ok && data) {
         return data.map(mapSnapshotRowToDomain);
       }
+      return [];
     }
 
     return Array.from(memoryPortfolioStore.snapshots.values())

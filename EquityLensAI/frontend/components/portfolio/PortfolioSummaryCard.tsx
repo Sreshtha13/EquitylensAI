@@ -22,15 +22,22 @@ export function PortfolioSummaryCard({ summary, isLoading }: PortfolioSummaryCar
   }
 
   const curr = summary.baseCurrency === 'USD' ? '$' : '₹';
-  const totalValue = summary.totalPortfolioValue ?? 0;
+  const formatMoney = (value: number | null) =>
+    value === null
+      ? 'Unavailable'
+      : `${curr}${value.toLocaleString('en-IN', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}`;
+  const totalValue = summary.totalPortfolioValue;
   const costBasis = summary.totalCostBasis ?? 0;
-  const unrealizedPnL = summary.unrealizedPnL ?? 0;
+  const unrealizedPnL = summary.unrealizedPnL;
   const unrealizedPercent = summary.unrealizedPnLPercent ?? 0;
-  const isPositiveUnrealized = unrealizedPnL >= 0;
+  const isPositiveUnrealized = (unrealizedPnL ?? 0) >= 0;
 
-  const totalReturn = summary.totalReturn ?? 0;
+  const totalReturn = summary.totalReturn;
   const totalReturnPercent = summary.totalReturnPercent ?? 0;
-  const isPositiveTotalReturn = totalReturn >= 0;
+  const isPositiveTotalReturn = (totalReturn ?? 0) >= 0;
 
   const getStatusBadge = () => {
     switch (summary.valuationStatus) {
@@ -57,7 +64,7 @@ export function PortfolioSummaryCard({ summary, isLoading }: PortfolioSummaryCar
       default:
         return (
           <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[10px] font-semibold text-rose-400">
-            Quotes Unavailable
+            {summary.fxStatus === 'UNAVAILABLE' ? 'FX Unavailable' : 'Quotes Unavailable'}
           </span>
         );
     }
@@ -77,11 +84,7 @@ export function PortfolioSummaryCard({ summary, isLoading }: PortfolioSummaryCar
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-2xl font-black text-white sm:text-3xl">
-              {curr}
-              {totalValue.toLocaleString('en-IN', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
+              {formatMoney(totalValue)}
             </span>
           </div>
           <div className="mt-2 flex items-center justify-between text-xs text-slate-400">
@@ -107,12 +110,7 @@ export function PortfolioSummaryCard({ summary, isLoading }: PortfolioSummaryCar
                 isPositiveUnrealized ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
-              {isPositiveUnrealized ? '+' : ''}
-              {curr}
-              {unrealizedPnL.toLocaleString('en-IN', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
+              {unrealizedPnL === null ? 'Unavailable' : `${isPositiveUnrealized ? '+' : ''}${formatMoney(unrealizedPnL)}`}
             </span>
           </div>
           <div className="mt-2 flex items-center justify-between text-xs">
@@ -185,13 +183,9 @@ export function PortfolioSummaryCard({ summary, isLoading }: PortfolioSummaryCar
                 isPositiveTotalReturn ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
-              {isPositiveTotalReturn ? '+' : ''}
-              {curr}
-              {totalReturn.toLocaleString('en-IN', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}{' '}
-              ({totalReturnPercent.toFixed(2)}%)
+              {totalReturn === null
+                ? 'Unavailable'
+                : `${isPositiveTotalReturn ? '+' : ''}${formatMoney(totalReturn)} (${totalReturnPercent.toFixed(2)}%)`}
             </span>
           </div>
         </div>

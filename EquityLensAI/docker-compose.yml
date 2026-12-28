@@ -27,7 +27,7 @@ services:
       - ANGEL_TOTP_SECRET=${ANGEL_TOTP_SECRET:-}
       - ALERT_SCHEDULER_ENABLED=true
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:4000/api/v1/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:4000/api/v1/health/ready"]
       interval: 30s
       timeout: 5s
       retries: 3

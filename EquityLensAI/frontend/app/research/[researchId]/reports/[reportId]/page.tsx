@@ -2,6 +2,7 @@
 
 import { use, useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useAuth } from '@/hooks/useAuth';
 import {
   useResearchReport,
   useUpdateResearchReport,
@@ -27,6 +28,7 @@ export default function ReportEditorPage({
 }) {
   const resolvedParams = use(params);
   const { researchId, reportId } = resolvedParams;
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
 
   const {
     data: reportData,
@@ -62,12 +64,33 @@ export default function ReportEditorPage({
     }
   }, [report]);
 
-  if (isLoading) {
+  if (authLoading || (isAuthenticated && isLoading)) {
     return (
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-10 animate-pulse">
         <div className="h-10 w-48 rounded-2xl bg-slate-900/60" />
         <div className="h-32 w-full rounded-3xl bg-slate-900/60" />
         <div className="h-96 w-full rounded-3xl bg-slate-900/60" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="mx-auto flex w-full max-w-md flex-col justify-center px-6 py-20 text-center">
+        <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-8 backdrop-blur-xl">
+          <h1 className="text-lg font-bold text-white">Sign In to View Research Report</h1>
+          <p className="mt-2 text-xs text-slate-400">
+            Research reports are private and require an authenticated session.
+          </p>
+          <div className="mt-6">
+            <Link
+              href={`/login?redirect=/research/${researchId}/reports/${reportId}`}
+              className="inline-flex items-center rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-400 transition"
+            >
+              Sign In
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }

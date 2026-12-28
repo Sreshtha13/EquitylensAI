@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { validate } from '../middleware/validate.js';
+import { requireAuth } from '../middleware/requireAuth.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   searchInstrumentsQuerySchema,
   quoteParamsSchema,
@@ -77,5 +79,5 @@ stocksRouter.get(
   getStockHistorical,
 );
 
-stocksRouter.post('/ingest', triggerIngestion);
+stocksRouter.post('/ingest', asyncHandler(requireAuth), triggerIngestion);
 stocksRouter.get('/ingest/status', getIngestStatus);

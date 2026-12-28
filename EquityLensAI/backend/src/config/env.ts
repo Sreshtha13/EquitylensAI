@@ -42,6 +42,114 @@ const booleanStringToBoolean = (value: unknown) => {
   return value;
 };
 
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+const ALLOWED_PROTOCOLS = new Set(['http:', 'https:']);
+
+export class EnvValidationError extends Error {
+  readonly issues: string[];
+
+  constructor(issues: string[]) {
+    super(`Invalid environment configuration: ${issues.join('; ')}`);
+    this.name = 'EnvValidationError';
+    this.issues = issues;
+  }
+}
+
+function looksLikeHostname(value: string): boolean {
+  return /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}(?::\d{1,5})?$/i.test(value);
+}
+
+function looksLikeLocalHost(value: string): boolean {
+  return /^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i.test(value);
+}
+
+function coerceOriginCandidate(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    throw new Error('FRONTEND_URL entries must not be empty or whitespace-only');
+  }
+
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
+    return trimmed;
+  }
+
+  // Preserve Render blueprint values that supply a hostname without a scheme.
+  if (looksLikeHostname(trimmed)) {
+    return `https://${trimmed}`;
+  }
+
+  if (looksLikeLocalHost(trimmed)) {
+    return `http://${trimmed}`;
+  }
+
+  throw new Error(
+    `FRONTEND_URL value "${trimmed}" is not a valid URL. Use an absolute http(s) origin such as https://app.example.com`,
+  );
+}
+
+export function normalizeFrontendOrigin(raw: string, nodeEnv: 'development' | 'test' | 'production'): string {
+  const candidate = coerceOriginCandidate(raw);
+
+  let parsed: URL;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    throw new Error(
+      `FRONTEND_URL value "${raw.trim()}" is malformed. Provide an absolute http or https URL`,
+    );
+  }
+
+  if (!ALLOWED_PROTOCOLS.has(parsed.protocol)) {
+    throw new Error(
+      `FRONTEND_URL protocol "${parsed.protocol.replace(':', '')}" is not supported. Use http or https`,
+    );
+  }
+
+  if (parsed.username || parsed.password) {
+    throw new Error('FRONTEND_URL must not include credentials');
+  }
+
+  if (!parsed.hostname) {
+    throw new Error('FRONTEND_URL must include a hostname');
+  }
+
+  const isLocal = LOCAL_HOSTS.has(parsed.hostname);
+  if (nodeEnv === 'production' && parsed.protocol === 'http:' && !isLocal) {
+    throw new Error(
+      'FRONTEND_URL must use https in production unless the host is localhost for local container setups',
+    );
+  }
+
+  if (parsed.pathname !== '/' && parsed.pathname !== '') {
+    throw new Error('FRONTEND_URL must be an origin without a path');
+  }
+
+  if (parsed.search || parsed.hash) {
+    throw new Error('FRONTEND_URL must be an origin without query strings or fragments');
+  }
+
+  return parsed.origin;
+}
+
+export function normalizeFrontendUrlList(
+  raw: string,
+  nodeEnv: 'development' | 'test' | 'production',
+): string {
+  const parts = raw.split(',').map((part) => part.trim());
+  if (parts.length === 0 || parts.every((part) => part.length === 0)) {
+    throw new Error('FRONTEND_URL is required and must contain at least one origin');
+  }
+
+  const origins = parts.map((part) => {
+    if (part.length === 0) {
+      throw new Error('FRONTEND_URL must not contain empty comma-separated entries');
+    }
+    return normalizeFrontendOrigin(part, nodeEnv);
+  });
+
+  return origins.join(',');
+}
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -49,7 +157,7 @@ const envSchema = z
       (val) => process.env.BACKEND_PORT ?? val,
       z.coerce.number().int().positive().default(4000),
     ),
-    FRONTEND_URL: z.string().default('http://localhost:3000'),
+    FRONTEND_URL: z.preprocess(emptyToUndefined, z.string().optional()),
     CORS_ORIGIN: z.preprocess(emptyToUndefined, z.string().optional()),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
     SUPABASE_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
@@ -76,12 +184,57 @@ const envSchema = z
         message: 'GEMINI_API_KEY is required when AI_RESEARCH_ENABLED is true',
       });
     }
+
+    const nodeEnv = env.NODE_ENV;
+    const frontendUrl = env.FRONTEND_URL;
+
+    if (!frontendUrl) {
+      if (nodeEnv === 'production') {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['FRONTEND_URL'],
+          message: 'FRONTEND_URL is required in production and must be an https origin',
+        });
+      }
+      return;
+    }
+
+    try {
+      normalizeFrontendUrlList(frontendUrl, nodeEnv);
+    } catch (error) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['FRONTEND_URL'],
+        message: error instanceof Error ? error.message : 'FRONTEND_URL is invalid',
+      });
+    }
+  })
+  .transform((env) => {
+    const frontendUrl = env.FRONTEND_URL
+      ? normalizeFrontendUrlList(env.FRONTEND_URL, env.NODE_ENV)
+      : 'http://localhost:3000';
+
+    return {
+      ...env,
+      FRONTEND_URL: frontendUrl,
+    };
   });
 
 export type Env = z.infer<typeof envSchema>;
 
+function formatZodIssues(error: z.ZodError): string[] {
+  return error.issues.map((issue) => {
+    const pathLabel = issue.path.length > 0 ? issue.path.join('.') : 'environment';
+    return `${pathLabel}: ${issue.message}`;
+  });
+}
+
 export function parseEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  return envSchema.parse(source);
+  const result = envSchema.safeParse(source);
+  if (!result.success) {
+    throw new EnvValidationError(formatZodIssues(result.error));
+  }
+  return result.data;
 }
 
 export const envSchemaForTests = envSchema;

@@ -25,6 +25,7 @@ Current migration files:
 20261026200000_saved_comparisons.sql
 20261027200000_research_workbench_reports.sql
 20261028200000_canonical_instruments_and_history.sql
+20261225100000_rls_ownership_hardening.sql
 ```
 
 ### 2. Deploy the backend to Render
@@ -38,7 +39,7 @@ Current migration files:
    |---|---|
    | Build command | `npm ci --include=dev && npm run build -w @equitylensai/shared && npm run build -w @equitylensai/backend` |
    | Start command | `npm run start -w @equitylensai/backend` |
-   | Health check path | `/api/v1/health` |
+   | Health check path | `/api/v1/health/ready` |
 
    Let Render supply the `PORT` variable; do not hard-code a different port.
 5. Add these backend environment variables in Render:
@@ -64,14 +65,14 @@ The app currently permits requests from `.vercel.app` origins in its CORS callba
 ### 3. Deploy the frontend to Vercel
 
 1. In Vercel, **Add New > Project**, import the same Git repository.
-2. Set **Root Directory** to `EquityLensAI` (not `EquityLensAI/frontend`). This keeps the npm workspace root and `packages/shared` available to the build.
+2. Set **Root Directory** to `EquityLensAI/frontend`, the directory containing the Next.js app's `package.json`. Enable Vercel's option to include files outside the root directory so the build can access the workspace root and `packages/shared`.
 3. Select the Next.js framework preset and Node.js 22 or newer.
 4. Configure:
 
    | Setting | Value |
    |---|---|
-   | Install command | `npm ci --include=dev` |
-   | Build command | `npm run build -w @equitylensai/shared && npm run build -w @equitylensai/frontend` |
+   | Install command | `cd .. && npm ci --include=dev` |
+   | Build command | `cd .. && npm run build -w @equitylensai/shared && npm run build -w @equitylensai/frontend` |
    | Output directory | Leave the Next.js default |
 
 5. Add the Vercel environment variable for **Production** (and Preview if required):

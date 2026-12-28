@@ -25,6 +25,10 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
+export const refreshSessionSchema = z.object({
+  refreshToken: z.string().trim().min(1, 'Refresh token is required'),
+});
+
 export const forgotPasswordSchema = z.object({
   email: z.string().trim().email('Invalid email address'),
 });

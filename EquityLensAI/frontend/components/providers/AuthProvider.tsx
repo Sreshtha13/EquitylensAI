@@ -8,6 +8,7 @@ import {
   registerUser,
   logoutUser,
   getSession,
+  refreshSession,
   getProfile,
   getPreferences,
   updateProfile as updateProfileApi,
@@ -15,7 +16,7 @@ import {
   deleteAccount as deleteAccountApi,
   type RegisterResponse,
 } from '@/services/api/auth';
-import { getAuthToken, setAuthToken } from '@/services/api/client';
+import { getAuthToken, getRefreshToken, setAuthSession } from '@/services/api/client';
 import type { AuthUser, UserProfile, UserPreferences } from '@equitylensai/shared';
 
 type AuthContextType = {
@@ -71,11 +72,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Non-fatal if profile or preferences fail
       }
     } catch {
-      // Token expired or invalid
-      setAuthToken(null);
-      setUser(null);
-      setProfile(null);
-      setPreferences(null);
+      try {
+        if (!getRefreshToken()) {
+          throw new Error('Refresh token is missing');
+        }
+        await refreshSession();
+        const sessionRes = await getSession();
+        setUser(sessionRes.user);
+        try {
+          const [prof, prefs] = await Promise.all([getProfile(), getPreferences()]);
+          setProfile(prof);
+          setPreferences(prefs);
+        } catch {
+          // Non-fatal if profile or preferences fail
+        }
+      } catch {
+        setAuthSession(null);
+        setUser(null);
+        setProfile(null);
+        setPreferences(null);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -128,7 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore network errors on logout
     } finally {
-      setAuthToken(null);
+      setAuthSession(null);
       setUser(null);
       setProfile(null);
       setPreferences(null);
@@ -154,7 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const deleteAccount = async () => {
     await deleteAccountApi();
-    setAuthToken(null);
+    setAuthSession(null);
     setUser(null);
     setProfile(null);
     setPreferences(null);

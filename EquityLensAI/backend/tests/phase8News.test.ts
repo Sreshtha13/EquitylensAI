@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { newsRepository, memoryNewsStore } from '../src/news/repositories/newsRepository.js';
@@ -9,14 +9,53 @@ import { providerRegistry } from '../src/news/providers/registry.js';
 import { NseAnnouncementsProvider } from '../src/news/providers/nseAnnouncementsProvider.js';
 import { GoogleNewsProvider } from '../src/news/providers/googleNewsProvider.js';
 import { memoryStore } from '../src/db/userRepository.js';
+import { loadEnv, resetEnvCache } from '../src/config/index.js';
 import type { RawNewsItem, RawAnnouncementItem } from '../src/news/providers/types.js';
 
+const FIXTURE_RSS = `<?xml version="1.0"?>
+<rss><channel>
+<item>
+<title>Reliance Industries unveils massive renewable energy expansion - Livemint</title>
+<link>https://livemint.com/market/reliance-renewable-2026</link>
+<guid>news_test_1</guid>
+<pubDate>Thu, 22 Oct 2026 12:00:00 GMT</pubDate>
+<source>Livemint</source>
+<description>Chairman announced multi-billion green hydrogen investments.</description>
+</item>
+</channel></rss>`;
+
 describe('Phase 8: Market News, Corporate Announcements & Event Intelligence', () => {
-  const app = createApp();
+  let app: ReturnType<typeof createApp>;
+
+  beforeAll(() => {
+    resetEnvCache();
+    loadEnv({
+      NODE_ENV: 'test',
+      PORT: '4000',
+      FRONTEND_URL: 'http://localhost:3000',
+      LOG_LEVEL: 'error',
+    });
+    app = createApp();
+  });
 
   beforeEach(() => {
     memoryNewsStore.clear();
     memoryStore.clear();
+    vi.restoreAllMocks();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL) => {
+        const url = String(input);
+        if (url.includes('news.google.com')) {
+          return new Response(FIXTURE_RSS, { status: 200, headers: { 'Content-Type': 'application/rss+xml' } });
+        }
+        return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -161,6 +200,25 @@ describe('Phase 8: Market News, Corporate Announcements & Event Intelligence', (
       expect(normalized).not.toBeNull();
       expect(normalized?.title).toBe('Market Rally Continues');
       expect(normalized?.contentExcerpt).toBe('Sensex rose 400 points on foreign inflows.');
+    });
+
+    it('sanitizes truncated HTML fragments left by stored RSS excerpts', () => {
+      const raw: RawNewsItem = {
+        providerId: 'google_news_rss',
+        title: 'Closing Bell: Sensex Drops',
+        canonicalUrl: 'https://example.com/closing-bell',
+        sourceName: 'Kotak Neo',
+        sourceType: 'news_publisher',
+        publishedAt: '2026-10-22T10:00:00.000Z',
+        retrievedAt: '2026-10-22T10:00:00.000Z',
+        contentExcerpt:
+          'Closing Bell: Sensex Drops 446 Points Kotak Neo</font',
+      };
+
+      const normalized = newsNormalizer.normalizeNewsItem(raw);
+      expect(normalized).not.toBeNull();
+      expect(normalized?.contentExcerpt).toBe('Closing Bell: Sensex Drops 446 Points Kotak Neo');
+      expect(normalized?.contentExcerpt).not.toMatch(/</);
     });
   });
 
@@ -394,8 +452,15 @@ describe('Phase 8: Market News, Corporate Announcements & Event Intelligence', (
       expect(Array.isArray(res.body.data.providers)).toBe(true);
     });
 
-    it('POST /api/v1/news/ingest runs ingestion job', async () => {
+    it('POST /api/v1/news/ingest rejects unauthenticated requests', async () => {
       const res = await request(app).post('/api/v1/news/ingest');
+      expect(res.status).toBe(401);
+    });
+
+    it('POST /api/v1/news/ingest runs ingestion job', async () => {
+      const res = await request(app)
+        .post('/api/v1/news/ingest')
+        .set('x-test-user-id', 'news-ingest-user');
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.data.success).toBe(true);

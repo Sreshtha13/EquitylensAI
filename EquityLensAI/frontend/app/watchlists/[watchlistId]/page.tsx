@@ -122,12 +122,33 @@ export default function WatchlistDetailPage({
     },
   });
 
-  if (authLoading || isLoading) {
+  if (authLoading || (isAuthenticated && isLoading)) {
     return (
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-10">
         <div className="h-6 w-32 animate-pulse rounded bg-white/5" />
         <div className="h-10 w-64 animate-pulse rounded bg-white/5" />
         <div className="h-64 w-full animate-pulse rounded-2xl bg-white/5" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="mx-auto flex w-full max-w-md flex-col justify-center px-6 py-20 text-center">
+        <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-8 backdrop-blur-xl">
+          <h1 className="text-lg font-bold text-white">Sign In to View Watchlist</h1>
+          <p className="mt-2 text-xs text-slate-400">
+            Watchlist details are private and require an authenticated session.
+          </p>
+          <div className="mt-6">
+            <Link
+              href={`/login?redirect=/watchlists/${watchlistId}`}
+              className="inline-flex items-center rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-400 transition"
+            >
+              Sign In
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }

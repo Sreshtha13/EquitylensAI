@@ -74,7 +74,24 @@ If the client sends that header, the value is echoed. Otherwise the API generate
 
 ## CORS
 
-The API allows the origin in `FRONTEND_URL`. It does not use `Access-Control-Allow-Origin: *` in this configuration.
+The API allows origins listed in `FRONTEND_URL` and `CORS_ORIGIN`. It also currently allows any `*.onrender.com` or `*.vercel.app` origin, and `*` if that value is present in the allow-list. Production deployments should treat this as an explicit configuration risk and restrict origins to known frontends.
+
+## Health and readiness
+
+```http
+GET /api/v1/health
+GET /api/v1/health/ready
+GET /api/v1/health/dependencies
+GET /api/v1/metrics
+```
+
+`/health` is a liveness probe and does not check the database. `/health/ready` returns HTTP 200 only when mandatory dependencies, including database connectivity, succeed. Database failure or ping timeout returns HTTP 503 with a sanitized readiness payload.
+
+## Canonical contract
+
+The live OpenAPI 3.1 document served at `/openapi.json` is the source of truth for methods, paths, authentication, and status codes. The static copy is [`docs/openapi.json`](openapi.json). Automated contract-drift detection lives in `backend/tests/apiContract.test.ts` and compares registered Express routes with the OpenAPI document.
+
+Authentication also exposes `POST /api/v1/auth/refresh`, which exchanges a refresh token for a new access token. Invalid refresh tokens return HTTP 401.
 
 ## Market Data Endpoints (Implemented in Phase 2)
 
@@ -82,7 +99,7 @@ The API allows the origin in `FRONTEND_URL`. It does not use `Access-Control-All
 GET  /api/v1/stocks/search?q={query}&market={market}&limit={limit}
 GET  /api/v1/stocks/:symbol/quote?exchange={exchange}
 GET  /api/v1/stocks/:symbol/history?exchange={exchange}&interval={interval}&from={from}&to={to}
-POST /api/v1/stocks/ingest
+POST /api/v1/stocks/ingest          Requires Bearer authentication
 GET  /api/v1/stocks/ingest/status
 GET  /api/v1/market/overview?market={market}
 GET  /api/v1/market/providers
@@ -127,20 +144,24 @@ Endpoints requiring authentication accept a standard `Authorization: Bearer <tok
 ### Authentication Endpoints
 
 ```text
-POST   /api/v1/auth/register          Register a new account (email, password, optional fullName)
+POST   /api/v1/auth/register          Register a new account (email, password, optional displayName)
 POST   /api/v1/auth/login             Authenticate user with credentials
+POST   /api/v1/auth/refresh           Exchange a refresh token for a new access token
 POST   /api/v1/auth/logout            Invalidate current session (BearerAuth)
+GET    /api/v1/auth/session           Return the authenticated session (BearerAuth)
 POST   /api/v1/auth/forgot-password   Request password reset email
 POST   /api/v1/auth/reset-password    Reset password with recovery token
-DELETE /api/v1/auth/account           Permanently delete user account and associated data (BearerAuth)
 ```
 
 ### User Profile & Preferences Endpoints
 
 ```text
-GET    /api/v1/users/me               Get authenticated user's profile and preferences (BearerAuth)
-PUT    /api/v1/users/me/profile       Update user profile (fullName, avatarUrl, bio) (BearerAuth)
-PUT    /api/v1/users/me/preferences   Update preferences (defaultExchange, currency, period, theme, density) (BearerAuth)
+GET    /api/v1/users/me               Get authenticated user's profile (BearerAuth)
+PATCH  /api/v1/users/me               Update user profile (displayName, avatarUrl) (BearerAuth)
+DELETE /api/v1/users/me               Permanently delete user account after DELETE_ACCOUNT confirmation (BearerAuth)
+GET    /api/v1/users/me/preferences   Get preferences (BearerAuth)
+PATCH  /api/v1/users/me/preferences   Update preferences (BearerAuth)
+GET    /api/v1/users/me/watchlist-news Watchlist-scoped news (BearerAuth)
 ```
 
 ### Watchlists Endpoints
@@ -151,10 +172,11 @@ Each user can create up to 50 named watchlists, and each watchlist can hold up t
 GET    /api/v1/watchlists                     List user watchlists with item counts (BearerAuth)
 POST   /api/v1/watchlists                     Create a named watchlist (BearerAuth)
 GET    /api/v1/watchlists/:watchlistId        Get watchlist items with live market quotes (BearerAuth)
-PUT    /api/v1/watchlists/:watchlistId        Update watchlist name and description (BearerAuth)
+PATCH  /api/v1/watchlists/:watchlistId        Update watchlist name and description (BearerAuth)
 DELETE /api/v1/watchlists/:watchlistId        Delete watchlist and contained items (BearerAuth)
 POST   /api/v1/watchlists/:watchlistId/items  Add instrument to watchlist (BearerAuth)
-DELETE /api/v1/watchlists/:watchlistId/items/:itemId  Remove item from watchlist (BearerAuth)
+PATCH  /api/v1/watchlists/:watchlistId/items/reorder  Reorder items by symbols array (BearerAuth)
+DELETE /api/v1/watchlists/:watchlistId/items/:symbol?exchange=NSE  Remove item from watchlist (BearerAuth)
 ```
 
 ### Favorites Endpoints
@@ -166,6 +188,20 @@ GET    /api/v1/favorites                      List user favorites with live mark
 POST   /api/v1/favorites                      Add stock to favorites (BearerAuth)
 DELETE /api/v1/favorites/:symbol?exchange=... Remove stock from favorites (BearerAuth)
 ```
+
+## Additional authenticated and public route groups
+
+The following groups are implemented and documented in OpenAPI:
+
+- News and announcements, including `POST /api/v1/news/ingest` which requires authentication
+- Screener metrics, templates, run, saved screens, and run history
+- Company comparison and saved comparisons
+- Portfolios, holdings, transactions, import, and performance
+- Alerts and notifications
+- Research projects, notes, reports, versions, and exports
+- Financial analysis, statements, health score, and cache stats
+
+Validation failures return HTTP 400 with `VALIDATION_ERROR`. Missing or invalid Bearer tokens return HTTP 401. Cross-user access is rejected by backend ownership checks.
 
 ## Client usage
 

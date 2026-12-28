@@ -13,6 +13,11 @@ export async function login(req: Request, res: Response): Promise<void> {
   sendSuccess(res, result);
 }
 
+export async function refreshSession(req: Request, res: Response): Promise<void> {
+  const session = await authService.refresh(req.body.refreshToken);
+  sendSuccess(res, { session });
+}
+
 export async function logout(req: Request, res: Response): Promise<void> {
   const token = req.headers.authorization?.startsWith('Bearer ')
     ? req.headers.authorization.slice(7)

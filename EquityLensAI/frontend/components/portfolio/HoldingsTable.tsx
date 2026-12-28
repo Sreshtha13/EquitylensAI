@@ -135,7 +135,9 @@ export function HoldingsTable({
 
                   {/* Live Price */}
                   <td className="px-4 py-4 text-right">
-                    {hasPrice ? (
+                    {h.fxStatus === 'UNAVAILABLE' || h.fxStatus === 'INVALID' ? (
+                      <span className="text-amber-300 italic">FX unavailable</span>
+                    ) : hasPrice ? (
                       <span className="font-semibold text-white">
                         {curr}
                         {h.currentPrice!.toLocaleString('en-IN', {
@@ -208,7 +210,11 @@ export function HoldingsTable({
                       <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[9px] font-bold text-sky-400 border border-sky-500/20">
                         Delayed
                       </span>
-                    ) : h.isStale ? (
+                    ) : h.fxStatus === 'UNAVAILABLE' || h.fxStatus === 'INVALID' ? (
+                      <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold text-amber-400 border border-amber-500/20">
+                        FX {h.fxStatus}
+                      </span>
+                    ) : h.fxStatus === 'STALE' || h.isStale ? (
                       <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold text-amber-400 border border-amber-500/20">
                         Stale
                       </span>

@@ -15,7 +15,7 @@ services:
     rootDir: EquityLensAI
     buildCommand: npm ci --include=dev && npm run build -w @equitylensai/shared && npm run build -w @equitylensai/backend
     startCommand: npm run start -w @equitylensai/backend
-    healthCheckPath: /api/v1/health
+    healthCheckPath: /api/v1/health/ready
     envVars:
       - key: NODE_ENV
         value: production

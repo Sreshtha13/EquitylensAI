@@ -1,5 +1,6 @@
-import { getEnv } from '../../config/index.js';
-import { logger } from '../../utils/logger.js';
+import { supabaseRest } from '../../db/postgrest.js';
+import { shouldUseMemoryPersistence } from '../../db/persistence.js';
+import { AppError } from '../../utils/appError.js';
 import type { ScreenerRunRecord } from '@equitylensai/shared';
 import type { ScreenerRunDbRow } from '../types.js';
 
@@ -12,41 +13,6 @@ class MemoryScreenerRunStore {
 }
 
 export const memoryScreenerRunStore = new MemoryScreenerRunStore();
-
-async function supabaseRest<T>(
-  resource: string,
-  init: RequestInit = {},
-): Promise<{ data: T | null; status: number; ok: boolean }> {
-  const env = getEnv();
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
-    return { data: null, status: 503, ok: false };
-  }
-
-  const url = `${env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/${resource}`;
-  const headers = new Headers(init.headers);
-  headers.set('apikey', env.SUPABASE_SERVICE_ROLE_KEY);
-  headers.set('Authorization', `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`);
-  headers.set('Content-Type', 'application/json');
-
-  try {
-    const res = await fetch(url, {
-      ...init,
-      headers,
-      signal: init.signal ?? AbortSignal.timeout(10_000),
-    });
-
-    if (!res.ok) {
-      return { data: null, status: res.status, ok: false };
-    }
-
-    const text = await res.text();
-    const data = text.trim().length > 0 ? (JSON.parse(text) as T) : null;
-    return { data, status: res.status, ok: true };
-  } catch (error) {
-    logger.debug({ error, resource }, 'Supabase PostgREST request failed, using memory store');
-    return { data: null, status: 500, ok: false };
-  }
-}
 
 function mapRowToDomain(row: ScreenerRunDbRow): ScreenerRunRecord {
   return {
@@ -67,6 +33,11 @@ function mapRowToDomain(row: ScreenerRunDbRow): ScreenerRunRecord {
 
 export class ScreenerRunRepository {
   async recordRun(run: ScreenerRunRecord): Promise<ScreenerRunRecord> {
+    if (shouldUseMemoryPersistence()) {
+      memoryScreenerRunStore.runs.set(run.id, run);
+      return run;
+    }
+
     const res = await supabaseRest<ScreenerRunDbRow[]>('screener_runs', {
       method: 'POST',
       headers: { Prefer: 'return=representation' },
@@ -85,46 +56,39 @@ export class ScreenerRunRepository {
         result_snapshot: run.resultSnapshot ?? null,
       }),
     });
-
-    if (res.ok && res.data && res.data[0]) {
-      const created = mapRowToDomain(res.data[0]);
-      memoryScreenerRunStore.runs.set(created.id, created);
-      return created;
+    if (!res.data?.[0]) {
+      throw new AppError('PERSISTENCE_FAILED', 'Screener run write was not confirmed by the database', 502);
     }
-
-    memoryScreenerRunStore.runs.set(run.id, run);
-    return run;
+    return mapRowToDomain(res.data[0]);
   }
 
   async listByUser(userId: string, limit = 50): Promise<ScreenerRunRecord[]> {
+    if (shouldUseMemoryPersistence()) {
+      return Array.from(memoryScreenerRunStore.runs.values())
+        .filter((r) => r.userId === userId)
+        .sort((a, b) => new Date(b.executedAt).getTime() - new Date(a.executedAt).getTime())
+        .slice(0, limit);
+    }
+
     const res = await supabaseRest<ScreenerRunDbRow[]>(
       `screener_runs?user_id=eq.${encodeURIComponent(userId)}&order=executed_at.desc&limit=${Math.min(limit, 100)}`,
     );
-
-    if (res.ok && res.data) {
-      return res.data.map(mapRowToDomain);
-    }
-
-    return Array.from(memoryScreenerRunStore.runs.values())
-      .filter((r) => r.userId === userId)
-      .sort((a, b) => new Date(b.executedAt).getTime() - new Date(a.executedAt).getTime())
-      .slice(0, limit);
+    return (res.data ?? []).map(mapRowToDomain);
   }
 
   async getById(id: string, userId: string): Promise<ScreenerRunRecord | null> {
+    if (shouldUseMemoryPersistence()) {
+      const item = memoryScreenerRunStore.runs.get(id);
+      if (item && item.userId === userId) {
+        return item;
+      }
+      return null;
+    }
+
     const res = await supabaseRest<ScreenerRunDbRow[]>(
       `screener_runs?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(userId)}&limit=1`,
     );
-
-    if (res.ok && res.data && res.data[0]) {
-      return mapRowToDomain(res.data[0]);
-    }
-
-    const item = memoryScreenerRunStore.runs.get(id);
-    if (item && item.userId === userId) {
-      return item;
-    }
-    return null;
+    return res.data?.[0] ? mapRowToDomain(res.data[0]) : null;
   }
 }
 

@@ -7,7 +7,16 @@ import { registerShutdownTask, runShutdownTasks } from './utils/lifecycle.js';
 import { initializeInstruments } from './market/instruments/ingestion.js';
 import { alertScheduler } from './alerts/services/alertScheduler.js';
 
-const env = loadEnv();
+let env: ReturnType<typeof loadEnv>;
+try {
+  env = loadEnv();
+} catch (error: unknown) {
+  console.error(
+    error instanceof Error ? error.message : 'Invalid environment configuration',
+  );
+  process.exit(1);
+}
+
 const app = createApp();
 
 let shuttingDown = false;

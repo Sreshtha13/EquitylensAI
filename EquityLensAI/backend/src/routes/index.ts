@@ -37,6 +37,7 @@ v1Router.get('/', (_req, res) => {
       auth: {
         register: 'POST /api/v1/auth/register',
         login: 'POST /api/v1/auth/login',
+        refresh: 'POST /api/v1/auth/refresh',
         logout: 'POST /api/v1/auth/logout',
         session: 'GET /api/v1/auth/session',
         forgotPassword: 'POST /api/v1/auth/forgot-password',

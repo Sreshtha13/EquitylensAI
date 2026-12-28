@@ -41,9 +41,11 @@ export function useResearch() {
 // ─── Phase 13 Templates ──────────────────────────────────────────────────────
 
 export function useResearchTemplates() {
+  const { isAuthenticated } = useAuth();
   return useQuery({
     queryKey: ['research', 'templates'],
     queryFn: () => fetchTemplates(),
+    enabled: isAuthenticated,
     staleTime: 60 * 60 * 1000,
   });
 }
