@@ -1,0 +1,1 @@
+export { runNewsIngestion as runAnnouncementIngestion } from './news.service.js';

@@ -97,9 +97,19 @@ export const PUBLIC_READ_TABLES = [
   'market_instruments',
   'market_daily_observations',
   'calculation_versions',
+  'data_providers',
+  'instruments',
+  'instrument_listings',
+  'market_observations',
+  'financial_statements',
+  'financial_metrics',
+  'corporate_actions',
 ] as const;
 
 export const SERVICE_ROLE_TABLES = [
   'financial_screener_metrics',
   'financial_screener_coverage',
+  'data_source_records',
+  'data_quality_checks',
+  'ingestion_jobs',
 ] as const;

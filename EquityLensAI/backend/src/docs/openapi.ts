@@ -717,6 +717,146 @@ export const openApiSpec = {
         },
       },
     },
+    '/api/v1/instruments': {
+      get: {
+        tags: ['Instruments'],
+        summary: 'Search canonical instruments',
+        description: 'Queries the canonical instruments registry with exchange listings.',
+        responses: { '200': { description: 'Instrument search results' } },
+      },
+    },
+    '/api/v1/instruments/{id}': {
+      get: {
+        tags: ['Instruments'],
+        summary: 'Get canonical instrument by id',
+        responses: {
+          '200': { description: 'Instrument detail' },
+          '404': { description: 'Instrument not found' },
+        },
+      },
+    },
+    '/api/v1/instruments/{id}/historical-prices': {
+      get: {
+        tags: ['Instruments'],
+        summary: 'Historical prices for canonical instrument',
+        responses: { '200': { description: 'Historical OHLCV' } },
+      },
+    },
+    '/api/v1/instruments/{id}/observations': {
+      get: {
+        tags: ['Instruments'],
+        summary: 'Market observations (EOD series)',
+        responses: { '200': { description: 'Observation series' } },
+      },
+    },
+    '/api/v1/instruments/{id}/financial-statements': {
+      get: {
+        tags: ['Instruments'],
+        summary: 'Financial statements',
+        responses: { '200': { description: 'Provider financial statements' } },
+      },
+    },
+    '/api/v1/instruments/{id}/metrics': {
+      get: {
+        tags: ['Instruments'],
+        summary: 'Normalized financial metrics',
+        responses: { '200': { description: 'Derived metrics bundle' } },
+      },
+    },
+    '/api/v1/instruments/{id}/news': {
+      get: {
+        tags: ['Instruments'],
+        summary: 'News for instrument',
+        responses: { '200': { description: 'News feed' } },
+      },
+    },
+    '/api/v1/instruments/{id}/announcements': {
+      get: {
+        tags: ['Instruments'],
+        summary: 'Corporate announcements',
+        responses: { '200': { description: 'Announcements feed' } },
+      },
+    },
+    '/api/v1/data/providers': {
+      get: {
+        tags: ['Market Intelligence'],
+        summary: 'Financial data provider registry',
+        description: 'Combines PostgreSQL data_providers with live market provider configuration.',
+        responses: { '200': { description: 'Provider registry' } },
+      },
+    },
+    '/api/v1/data/freshness/{instrumentId}': {
+      get: {
+        tags: ['Market Intelligence'],
+        summary: 'Dataset freshness for an instrument',
+        responses: { '200': { description: 'Freshness snapshot' } },
+      },
+    },
+    '/api/v1/instruments/{id}/shareholding': {
+      get: {
+        tags: ['Instruments'],
+        summary: 'Shareholding pattern',
+        responses: {
+          '200': { description: 'Shareholding data' },
+          '503': { description: 'Provider unavailable' },
+        },
+      },
+    },
+    '/api/v1/instruments/{id}/corporate-actions': {
+      get: {
+        tags: ['Instruments'],
+        summary: 'Structured corporate actions',
+        responses: { '200': { description: 'Corporate actions list' } },
+      },
+    },
+    '/api/v1/instruments/{id}/ingest/historical-prices': {
+      post: {
+        tags: ['Instruments'],
+        summary: 'Enqueue historical price backfill job',
+        security: [{ BearerAuth: [] }],
+        responses: { '202': { description: 'Job enqueued' } },
+      },
+    },
+    '/api/v1/admin/ingestion/jobs': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List ingestion jobs',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Job list' } },
+      },
+    },
+    '/api/v1/admin/ingestion/jobs/{id}': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Get ingestion job',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Job detail' } },
+      },
+    },
+    '/api/v1/admin/ingestion/jobs/stock-master': {
+      post: {
+        tags: ['Admin'],
+        summary: 'Enqueue stock master sync',
+        security: [{ BearerAuth: [] }],
+        responses: { '202': { description: 'Job enqueued' } },
+      },
+    },
+    '/api/v1/admin/data-quality': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List recent data quality checks',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Quality checks' } },
+      },
+    },
+    '/api/v1/admin/providers/health': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Provider health (admin)',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Health aggregate' } },
+      },
+    },
     '/api/v1/ai/research': {
       post: {
         tags: ['AI Research'],

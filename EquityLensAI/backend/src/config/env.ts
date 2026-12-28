@@ -175,6 +175,8 @@ const envSchema = z
     ANGEL_TOTP_SECRET: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     RESEND_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     RESEND_FROM_EMAIL: z.string().default('EquityLensAI Alerts <alerts@equitylensai.com>'),
+    FINANCIAL_DATA_WORKER_ENABLED: z.preprocess(booleanStringToBoolean, z.boolean()).default(false),
+    FINANCIAL_DATA_WORKER_POLL_MS: z.coerce.number().int().positive().max(600_000).default(5000),
   })
   .superRefine((env, context) => {
     if (env.AI_RESEARCH_ENABLED && !env.GEMINI_API_KEY) {

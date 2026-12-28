@@ -9,7 +9,7 @@
 
 ## 0. Phase 2 task catalog note
 
-The repository does **not** contain a pre-checked-in backlog file that lists `DATA-001` … `AC-018`. For Stage 1, those IDs are defined in [02-implementation-tracker.md](./02-implementation-tracker.md) as the **canonical Phase 2 work breakdown**: eighteen implementation tasks (`DATA-001`–`DATA-018`) and eighteen acceptance gates (`AC-001`–`AC-018`), derived from:
+Work breakdown and acceptance gates (`WS1-01` … `WS11`, **AC-001**–**AC-018** per the Financial Data Intelligence spec) live in [02-implementation-tracker.md](./02-implementation-tracker.md), cross-referenced with:
 
 - P1 audit blockers (`docs/audit/P1_*.md`, `docs/audit/P0_REMEDIATION_TRACKER.md`)
 - `docs/data-persistence-policy.md`, `docs/market-data.md`, `docs/redis-cache-inventory.md`, `docs/background-jobs-and-ingestion.md`
@@ -18,6 +18,8 @@ The repository does **not** contain a pre-checked-in backlog file that lists `DA
 If an external Phase 2 spec exists, reconcile row-by-row with the tracker before Stage 2 implementation.
 
 **Prisma:** There is **no** Prisma schema or `@prisma/client` in the application stack. Persistence is **Supabase PostgreSQL via PostgREST** (`backend/src/db/postgrest.ts`) and versioned SQL in `supabase/migrations/`. A legacy `_prisma_migrations` table may exist on deployed databases from early bootstrapping only.
+
+**Phase 2 program (this engagement):** Establishes a **centralized financial data intelligence foundation** (canonical instruments, provider adapters, ingestion, normalization, quality, durable jobs, freshness APIs). The spec references Prisma and `server/src/modules/financial-data/`; this audit records **actual** layout (`backend/src`, SQL migrations) and recommends **ADR-001–004** in [02-implementation-tracker.md](./02-implementation-tracker.md) instead of introducing a parallel ORM.
 
 ---
 
@@ -275,14 +277,12 @@ flowchart LR
 
 Stage 1 stops before coding. The tracker defers execution sequencing; high-level order:
 
-1. **DATA-001, DATA-002** — Staging migration apply + RLS hardening (unblocks AC-001–AC-003).
-2. **DATA-003** — Legacy schema inventory (no Prisma introduction unless explicitly chosen).
-3. **DATA-004–DATA-007** — Canonical instruments + observations + EOD job.
-4. **DATA-008–DATA-010** — Market/financial provenance audits (mostly verification).
-5. **DATA-011–DATA-012** — News/alerts scheduler env + preferences.
-6. **DATA-013–DATA-016** — Redis + distributed jobs.
-7. **DATA-017–DATA-018** — Calculation versioning + docs/ops alignment.
-8. **AC-001–AC-018** — Acceptance gates in parallel where possible after dependencies.
+1. **P1 staging migrations + RLS** — Prerequisite for safe WS1 DDL (see P1 audit reports).
+2. **WS1** — Canonical instrument model ([02-database-architecture.md](./02-database-architecture.md)).
+3. **WS2–WS3** — Provider module + ingestion pipelines.
+4. **WS5–WS6** — Quality engine + durable jobs (ADR-003).
+5. **WS7–WS9** — Corporate actions, freshness, instruments API.
+6. **WS10–WS11** — Frontend + test sign-off against spec AC-001–AC-018.
 
 Full row-level mapping: [02-implementation-tracker.md](./02-implementation-tracker.md).
 
@@ -297,14 +297,84 @@ Full row-level mapping: [02-implementation-tracker.md](./02-implementation-track
 | Reuse list (§7) | **Done** |
 | Migration risks (§8) | **Done** |
 | Provider dependencies (§10) | **Done** |
-| Task map DATA-001–AC-018 | **Done** (tracker) |
+| Spec alignment & entity map (§14) | **Done** |
+| Implementation plan WS1–WS11 + AC-001–AC-018 | **Done** ([02-implementation-tracker.md](./02-implementation-tracker.md)) |
+| Target DB & provider architecture docs | **Done** ([02-database-architecture.md](./02-database-architecture.md), [03-provider-architecture.md](./03-provider-architecture.md)) |
 | Source code modified | **No** (docs only) |
 
-**Next step:** Review this audit and the tracker with stakeholders. **Do not start Stage 2 implementation** until approved.
+**Next step:** Sign off ADR-001 (SQL vs Prisma) and ADR-003 (job runtime). **Do not start Stage 2 migrations or module code** until approved.
 
 ---
 
-## 14. References (evidence paths)
+## 14. Financial Data Intelligence spec alignment
+
+### 14.1 Technology spec vs repository reality
+
+| Spec assumption | Observed in repo | Phase 2 handling |
+|---|---|---|
+| Backend `server/` | `backend/src/` (Express) | New code under `backend/src/modules/financial-data/` |
+| Prisma ORM | PostgREST + SQL migrations | Extend `supabase/migrations/` (ADR-001) |
+| Redis cache/jobs | Memory cache; no Redis package | PG job queue first; optional Redis later |
+| `GET /api/v1/instruments` | `GET /api/v1/stocks/*` | Add canonical routes; alias legacy paths |
+
+### 14.2 Workstream readiness snapshot
+
+| WS | Theme | Maturity | Primary gap |
+|---|---|---|---|
+| 1 | Canonical data model | **Partial** | Cross-exchange instrument + listings; provenance tables |
+| 2 | Provider adapters | **Strong** | Consolidate under one registry; capability interfaces |
+| 3 | Ingestion | **Partial** | Shareholding, corporate actions, durable provenance on all paths |
+| 4 | Normalization | **Partial** | Financial statement normalization to relational model |
+| 5 | Data quality | **Early** | `dataQuality.test.ts` (2 tests); no reconciliation service |
+| 6 | Background jobs | **Weak** | EOD/news/instrument schedules documented but not wired in `server.ts` |
+| 7 | Corporate actions | **Early** | `adjustment_status` column only |
+| 8 | Freshness | **Partial** | Quote-level `DataFreshness`; no instrument dataset API |
+| 9 | APIs | **Partial** | Stocks/financial routes exist; admin/quality/freshness missing |
+| 10 | Frontend | **Partial** | 30 pages; limited freshness/error UX |
+| 11 | Testing | **Strong backend** | No frontend tests; module-specific ingestion tests incomplete |
+
+### 14.3 Required entities — existence check
+
+| Entity | Present? | Location |
+|---|---|---|
+| Instrument (canonical) | Per-exchange rows only | `market_instruments` |
+| InstrumentListing | No | — |
+| Provider registry | In-code only | Angel/Yahoo/news providers |
+| MarketObservation | Daily, symbol-keyed | `market_daily_observations` |
+| FinancialStatement | Runtime Yahoo | Not durably normalized |
+| FinancialMetric | Screener JSONB | `financial_screener_metrics` |
+| CorporateAction | No | Announcements table only |
+| DataSourceRecord | No | `source` text columns |
+| DataQualityCheck | No | `quality_flag` on observations |
+| IngestionJob | News runs only | `news_ingestion_runs` |
+| CalculationVersion | Yes | `calculation_versions` |
+
+Full target DDL: [02-database-architecture.md](./02-database-architecture.md).
+
+### 14.4 Duplicate ingestion and anti-fabrication (spec rules)
+
+| Rule | Status | Evidence |
+|---|---|---|
+| No dummy financial data | **Enforced in code** | Financial calculators null-handling; FX tests reject fabrication |
+| Idempotent ingestion | **Enforced** | `ON CONFLICT` on instruments, observations, news `content_hash` |
+| Provider failure → error state | **Enforced** | Market 502 paths; no zero-padding in history tests |
+
+### 14.5 Acceptance criteria preview (spec §16)
+
+See [02-implementation-tracker.md](./02-implementation-tracker.md) § Acceptance criteria. **Verified today:** AC-004, AC-006, AC-016, AC-017 (HTTP API path), AC-018. **Not started:** cross-exchange canonical identity, provenance table, durable multi-job history, distributed scheduling.
+
+### 14.6 Recommended Stage 2 entry order
+
+1. Sign ADR-001/003.  
+2. WS1 migration + backfill plan on **staging** (after P1 migration pipeline).  
+3. Scaffold `financial-data` module; **move** (not copy) Angel/Yahoo adapters.  
+4. WS6 job table before enabling EOD scheduler.  
+5. WS9 instruments API + freshness.  
+6. WS10 frontend indicators.  
+
+---
+
+## 15. References (evidence paths)
 
 - Migrations: `supabase/migrations/`
 - Market core: `backend/src/market/`

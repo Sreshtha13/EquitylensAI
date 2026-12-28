@@ -1,11 +1,14 @@
 'use client';
 
 import { use, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useStockQuote } from '@/hooks/useMarket';
 import { useCompanyProfile, useStockResolution } from '@/hooks/useStocks';
 import { useFinancialAnalysis } from '@/hooks/useFinancial';
 import { StockHeader } from '@/components/stock/StockHeader';
+import { DataFreshnessBanner } from '@/components/stock/DataFreshnessBanner';
+import { getInstrumentFreshness, searchCanonicalInstruments } from '@/services/api/instruments';
 import { StockChart } from '@/components/stock/StockChart';
 import { CompanyOverviewSection } from '@/components/stock/CompanyOverviewSection';
 import { PerformanceSection } from '@/components/stock/PerformanceSection';
@@ -100,6 +103,26 @@ export default function StockDetailPage({
     enabled: !isResolveError,
   });
 
+  const { data: canonicalSearch } = useQuery({
+    queryKey: ['canonical-instrument', cleanSymbol, cleanExchange],
+    queryFn: () => searchCanonicalInstruments(cleanSymbol, cleanExchange),
+    enabled: !isResolveError,
+    staleTime: 300_000,
+  });
+
+  const canonicalInstrumentId = canonicalSearch?.items?.[0]?.id;
+
+  const {
+    data: dataFreshness,
+    isLoading: isLoadingFreshness,
+    error: freshnessError,
+  } = useQuery({
+    queryKey: ['instrument-freshness', canonicalInstrumentId],
+    queryFn: () => getInstrumentFreshness(canonicalInstrumentId!),
+    enabled: Boolean(canonicalInstrumentId),
+    staleTime: 60_000,
+  });
+
   // Handle instrument search select
   const handleSelectStock = (item: InstrumentSummary) => {
     window.location.href = `/stocks/${encodeURIComponent(item.exchange)}/${encodeURIComponent(item.symbol)}`;
@@ -186,6 +209,12 @@ export default function StockDetailPage({
           <InstrumentSearch onSelect={handleSelectStock} selectedSymbol={cleanSymbol} />
         </div>
       </div>
+
+      <DataFreshnessBanner
+        snapshot={dataFreshness}
+        isLoading={isLoadingFreshness && Boolean(canonicalInstrumentId)}
+        error={freshnessError as Error | null}
+      />
 
       {/* 1. Header & Market Summary */}
       <StockHeader
