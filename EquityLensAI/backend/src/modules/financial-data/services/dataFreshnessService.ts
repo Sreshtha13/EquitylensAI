@@ -3,6 +3,8 @@ import { isDurableStoreConfigured, shouldUseMemoryPersistence } from '../../../d
 import { instrumentDataService } from './instrumentDataService.js';
 import type { InstrumentFreshnessSnapshot } from '../types.js';
 import { AppError } from '../../../utils/appError.js';
+import { staleDataService } from '../quality/stale-data.service.js';
+import { financialStatementRepository } from '../repositories/financialStatementRepository.js';
 
 type ObservationRow = { ingested_at: string; quality_status: string };
 
@@ -44,6 +46,17 @@ export class DataFreshnessService {
       lastObservationAt = data?.[0]?.ingested_at ?? null;
     }
 
+    const lastFinancialAt = await financialStatementRepository.latestIngestedAt(instrumentId);
+
+    const observationStatus = staleDataService.classifyDataset(
+      'market_observations',
+      lastObservationAt,
+    );
+    const financialStatus = staleDataService.classifyDataset(
+      'financial_statements',
+      lastFinancialAt,
+    );
+
     return {
       instrumentId,
       overallStatus: quoteStatus,
@@ -56,14 +69,14 @@ export class DataFreshnessService {
         },
         {
           dataset: 'market_observations',
-          status: lastObservationAt ? 'current' : 'missing',
+          status: observationStatus === 'current' ? 'current' : observationStatus,
           lastSuccessfulIngestionAt: lastObservationAt,
           sourceProviderCode: null,
         },
         {
           dataset: 'financial_statements',
-          status: 'missing',
-          lastSuccessfulIngestionAt: null,
+          status: financialStatus === 'current' ? 'current' : financialStatus,
+          lastSuccessfulIngestionAt: lastFinancialAt,
           sourceProviderCode: 'yahoo_finance',
         },
       ],

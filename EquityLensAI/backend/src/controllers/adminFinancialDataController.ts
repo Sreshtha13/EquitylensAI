@@ -36,3 +36,10 @@ export const getProviderHealthAdmin = asyncHandler(async (_req: Request, res: Re
   const health = await providerHealthService.aggregateHealth();
   sendSuccess(res, { providers: health });
 });
+
+export const triggerEodBatchJob = asyncHandler(async (req: Request, res: Response) => {
+  const daysBack = Number(req.body?.daysBack ?? 5);
+  const batchSize = Number(req.body?.batchSize ?? 25);
+  const job = await financialDataJobProducer.enqueueEodBatch(daysBack, batchSize);
+  sendSuccess(res, { job }, 202);
+});

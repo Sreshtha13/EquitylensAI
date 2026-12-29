@@ -4,6 +4,12 @@ import { ingestionJobRepository } from '../repositories/ingestionJobRepository.j
 import { runHistoricalPriceIngestion } from '../ingestion/historical-price.service.js';
 import { runStockMasterIngestion } from '../ingestion/stock-master.service.js';
 import { runNewsIngestion } from '../ingestion/news.service.js';
+import { runFinancialStatementIngestion } from '../ingestion/financial-statement.service.js';
+import { runQuoteIngestion } from '../ingestion/quote.service.js';
+import { runSymbolMappingIngestion } from '../ingestion/symbol-mapping.service.js';
+import { runSectorClassificationIngestion } from '../ingestion/sector-classification.service.js';
+import { runCorporateActionIngestion } from '../ingestion/corporate-action.service.js';
+import { runEodObservationBatch } from '../ingestion/eod-observation.service.js';
 import { nextRetryIso } from './job-retry.service.js';
 import type { IngestionHandler } from '../ingestion/ingestion.types.js';
 import type { IngestionJobType } from './job-types.js';
@@ -13,6 +19,12 @@ const HANDLERS: Partial<Record<IngestionJobType, IngestionHandler>> = {
   STOCK_MASTER_SYNC: runStockMasterIngestion,
   NEWS_SYNC: runNewsIngestion,
   ANNOUNCEMENT_SYNC: runNewsIngestion,
+  FINANCIAL_STATEMENT_SYNC: runFinancialStatementIngestion,
+  QUOTE_SNAPSHOT: runQuoteIngestion,
+  SYMBOL_MAPPING_SYNC: runSymbolMappingIngestion,
+  SECTOR_CLASSIFICATION_SYNC: runSectorClassificationIngestion,
+  CORPORATE_ACTION_SYNC: runCorporateActionIngestion,
+  EOD_OBSERVATION_BATCH: runEodObservationBatch,
 };
 
 export class JobWorkerService {

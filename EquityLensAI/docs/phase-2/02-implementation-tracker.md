@@ -15,7 +15,7 @@
 | Providers | Angel, Yahoo (market); Yahoo (financial); NSE/BSE/Google (news) | Registry, capability matrix, health service |
 | Jobs | In-process alert + manual news ingest | Durable queue, schedules, distributed locks |
 | APIs | `/api/v1/stocks/*`, `/api/v1/financial/*`, `/api/v1/market/*` | `/api/v1/instruments/*` (+ admin/freshness) |
-| Tests | 322 backend Vitest tests | Financial-data module + job integration tests |
+| Tests | 335 backend Vitest tests (2026-12-29) | Financial-data jobs + stale-data; AC checklist pending |
 
 **Critical path:** Stage 2 schema (WS1) → provider facade (WS2) → ingest pipelines (WS3) → quality/provenance (WS5) → jobs (WS6) → APIs (WS9) → frontend freshness (WS10).
 
@@ -38,15 +38,15 @@
 |---|---|---|---|
 | **1** | Audit + plan | This tracker + audit §16 | **VERIFIED** (tests 322/322 on 2026-12-28) |
 | **2** | Database foundation | Migrations apply cleanly; entity map in [02-database-architecture.md](./02-database-architecture.md) | `COMPLETED` (prod applied + backfill) |
-| **3** | Provider architecture | Registry + adapters per [03-provider-architecture.md](./03-provider-architecture.md) | `IN_PROGRESS` (Angel/Yahoo adapters; NSE/BSE not relocated) |
-| **4** | Ingestion services | 10 ingestion services + incremental/backfill | `IN_PROGRESS` (historical-price full path; others delegated/stub) |
-| **5** | Normalization + quality | Normalizers + quality engine + reconciliation policy doc | `IN_PROGRESS` (market + quality checks; no reconciliation) |
-| **6** | Background processing | Durable jobs + retry + locks | `IN_PROGRESS` (PG RPC migration + worker; apply `20261228140000`) |
-| **7** | Corporate actions + adjustments | Raw vs adjusted prices + calculation versions | `IN_PROGRESS` (read API + adjustment scaffold) |
-| **8** | Freshness + monitoring | Freshness API + provider health | `IN_PROGRESS` |
-| **9** | Backend APIs | Spec endpoints + admin | `IN_PROGRESS` (shareholding 503 explicit; admin auth) |
-| **10** | Frontend integration | Freshness/missing/provider states on stock screens | `IN_PROGRESS` (stock detail banner) |
-| **11** | Testing + sign-off | AC-001–AC-018 verified | `NOT_STARTED` |
+| **3** | Provider architecture | Registry + adapters per [03-provider-architecture.md](./03-provider-architecture.md) | `COMPLETED` (module adapters + `provider.factory.ts`; legacy `market/` still primary for some paths) |
+| **4** | Ingestion services | 10 ingestion services + incremental/backfill | `COMPLETED` (handlers wired; shareholding intentionally absent) |
+| **5** | Normalization + quality | Normalizers + quality engine + reconciliation policy doc | `IN_PROGRESS` (reconciliation scaffold not in hot path) |
+| **6** | Background processing | Durable jobs + retry + locks | `COMPLETED` (worker + scheduler + EOD batch; apply RPC migration in prod) |
+| **7** | Corporate actions + adjustments | Raw vs adjusted prices + calculation versions | `IN_PROGRESS` (sync job + read API; adjusted price pipeline scaffold) |
+| **8** | Freshness + monitoring | Freshness API + provider health | `COMPLETED` (staleness policies + PG-backed datasets) |
+| **9** | Backend APIs | Spec endpoints + admin | `COMPLETED` (shareholding 503 explicit; admin EOD batch added) |
+| **10** | Frontend integration | Freshness/missing/provider states on stock screens | `IN_PROGRESS` (`useCanonicalInstrument`; quotes still legacy) |
+| **11** | Testing + sign-off | AC-001–AC-018 verified | `IN_PROGRESS` (335 backend Vitest tests; AC matrix not formalized) |
 
 ---
 

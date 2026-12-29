@@ -27,6 +27,21 @@ export class JobProducerService {
   enqueueStockMasterSync(): Promise<IngestionJobRecord> {
     return this.enqueue({ jobType: 'STOCK_MASTER_SYNC', payload: {} });
   }
+
+  enqueueFinancialStatementSync(instrumentId: string, exchange?: string): Promise<IngestionJobRecord> {
+    return this.enqueue({
+      jobType: 'FINANCIAL_STATEMENT_SYNC',
+      instrumentId,
+      payload: { instrumentId, ...(exchange ? { exchange } : {}) },
+    });
+  }
+
+  enqueueEodBatch(daysBack = 5, batchSize = 25): Promise<IngestionJobRecord> {
+    return this.enqueue({
+      jobType: 'EOD_OBSERVATION_BATCH',
+      payload: { daysBack, batchSize },
+    });
+  }
 }
 
 export const financialDataJobProducer = new JobProducerService();

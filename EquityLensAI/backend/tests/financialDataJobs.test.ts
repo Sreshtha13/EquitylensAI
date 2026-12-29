@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ingestionJobRepository } from '../src/modules/financial-data/repositories/ingestionJobRepository.js';
 import { financialDataJobWorker } from '../src/modules/financial-data/jobs/job-worker.service.js';
 import { runSymbolMappingIngestion } from '../src/modules/financial-data/ingestion/symbol-mapping.service.js';
+import { runEodObservationBatch } from '../src/modules/financial-data/ingestion/eod-observation.service.js';
 
 describe('Financial data job queue (memory)', () => {
   afterEach(() => {
@@ -20,17 +21,39 @@ describe('Financial data job queue (memory)', () => {
 
   it('runs symbol mapping ingestion handler', async () => {
     const job = await ingestionJobRepository.enqueue({
-      jobType: 'STOCK_MASTER_SYNC',
+      jobType: 'SYMBOL_MAPPING_SYNC',
       payload: { symbol: 'RELIANCE', exchange: 'NSE' },
     });
     const claimed = await ingestionJobRepository.claimNext('w1');
     expect(claimed).toBeDefined();
     const result = await runSymbolMappingIngestion({
       ...claimed!,
-      jobType: 'STOCK_MASTER_SYNC',
+      jobType: 'SYMBOL_MAPPING_SYNC',
       payload: { symbol: 'RELIANCE', exchange: 'NSE' },
     });
     expect(result.recordsAccepted).toBe(1);
+  });
+
+  it('eod batch skips enqueue in memory mode', async () => {
+    const job = await ingestionJobRepository.enqueue({
+      jobType: 'EOD_OBSERVATION_BATCH',
+      payload: { daysBack: 3, batchSize: 5 },
+    });
+    const result = await runEodObservationBatch({
+      ...job,
+      status: 'running',
+      attemptCount: 1,
+      maxAttempts: 3,
+      scheduledFor: null,
+      startedAt: new Date().toISOString(),
+      completedAt: null,
+      errorDetails: null,
+      executionMetadata: {},
+      createdAt: job.createdAt,
+      updatedAt: job.updatedAt,
+    });
+    expect(result.metadata?.skipped).toBe('memory_mode');
+    expect(result.recordsAccepted).toBe(0);
   });
 });
 

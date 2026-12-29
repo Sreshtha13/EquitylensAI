@@ -4,10 +4,16 @@ import type { ProviderCapability } from './provider.types.js';
 import { ProviderCapabilityError } from './provider.types.js';
 import { angelProviderAdapter } from './adapters/angelProviderAdapter.js';
 import { yahooProviderAdapter } from './adapters/yahooProviderAdapter.js';
+import { nseAnnouncementsAdapter } from './adapters/nseAnnouncementsAdapter.js';
+import { bseAnnouncementsAdapter } from './adapters/bseAnnouncementsAdapter.js';
+import { googleNewsAdapter } from './adapters/googleNewsAdapter.js';
 
 const ADAPTERS: FinancialDataProviderAdapter[] = [
   angelProviderAdapter,
   yahooProviderAdapter,
+  nseAnnouncementsAdapter,
+  bseAnnouncementsAdapter,
+  googleNewsAdapter,
 ];
 
 const byCode = new Map(ADAPTERS.map((a) => [a.providerCode, a]));

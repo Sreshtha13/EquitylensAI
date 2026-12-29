@@ -177,6 +177,24 @@ const envSchema = z
     RESEND_FROM_EMAIL: z.string().default('EquityLensAI Alerts <alerts@equitylensai.com>'),
     FINANCIAL_DATA_WORKER_ENABLED: z.preprocess(booleanStringToBoolean, z.boolean()).default(false),
     FINANCIAL_DATA_WORKER_POLL_MS: z.coerce.number().int().positive().max(600_000).default(5000),
+    FINANCIAL_DATA_SCHEDULE_STOCK_MASTER_MS: z.coerce
+      .number()
+      .int()
+      .nonnegative()
+      .max(7 * 24 * 60 * 60 * 1000)
+      .default(0),
+    FINANCIAL_DATA_SCHEDULE_NEWS_MS: z.coerce
+      .number()
+      .int()
+      .nonnegative()
+      .max(24 * 60 * 60 * 1000)
+      .default(0),
+    FINANCIAL_DATA_SCHEDULE_CORPORATE_ACTION_MS: z.coerce
+      .number()
+      .int()
+      .nonnegative()
+      .max(7 * 24 * 60 * 60 * 1000)
+      .default(0),
   })
   .superRefine((env, context) => {
     if (env.AI_RESEARCH_ENABLED && !env.GEMINI_API_KEY) {

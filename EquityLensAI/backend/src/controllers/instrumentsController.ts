@@ -8,6 +8,7 @@ import { canonicalInstrumentRepository } from '../modules/financial-data/reposit
 import { corporateActionService } from '../modules/financial-data/services/corporateActionService.js';
 import { shareholdingService } from '../modules/financial-data/services/shareholdingService.js';
 import { financialDataJobProducer } from '../modules/financial-data/jobs/job-producer.service.js';
+import { financialStatementRepository } from '../modules/financial-data/repositories/financialStatementRepository.js';
 
 export const listInstruments = asyncHandler(async (req: Request, res: Response) => {
   const q = req.query.q as string;
@@ -71,14 +72,18 @@ export const getInstrumentMetrics = asyncHandler(async (req: Request, res: Respo
     instrument,
     req.query.exchange as string | undefined,
   );
-  const analysis = await financialService.getFinancialAnalysis({
-    symbol: listing.tradingSymbol,
-    exchange: listing.exchange,
-  });
+  const [analysis, storedMetrics] = await Promise.all([
+    financialService.getFinancialAnalysis({
+      symbol: listing.tradingSymbol,
+      exchange: listing.exchange,
+    }),
+    financialStatementRepository.listMetrics(instrument.id),
+  ]);
   sendSuccess(res, {
     instrumentId: instrument.id,
     exchange: listing.exchange,
     symbol: listing.tradingSymbol,
+    storedMetrics,
     profitability: analysis.profitability,
     liquidity: analysis.liquidity,
     leverage: analysis.leverage,

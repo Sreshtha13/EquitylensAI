@@ -7,6 +7,7 @@ import { registerShutdownTask, runShutdownTasks } from './utils/lifecycle.js';
 import { initializeInstruments } from './market/instruments/ingestion.js';
 import { alertScheduler } from './alerts/services/alertScheduler.js';
 import { financialDataJobWorker } from './modules/financial-data/jobs/job-worker.service.js';
+import { financialDataJobScheduler } from './modules/financial-data/jobs/job-scheduler.service.js';
 
 let env: ReturnType<typeof loadEnv>;
 try {
@@ -29,7 +30,9 @@ async function startServer(): Promise<void> {
     alertScheduler.start(60_000);
     if (env.FINANCIAL_DATA_WORKER_ENABLED) {
       financialDataJobWorker.start(env.FINANCIAL_DATA_WORKER_POLL_MS);
+      financialDataJobScheduler.start();
       registerShutdownTask('financial-data-worker', async () => {
+        financialDataJobScheduler.stop();
         financialDataJobWorker.stop();
       });
     }
