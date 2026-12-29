@@ -3,6 +3,7 @@
 import { use, useState } from 'react';
 import Link from 'next/link';
 import { useStockQuote } from '@/hooks/useMarket';
+import type { NormalizedQuote } from '@/types';
 import { useCompanyProfile, useStockResolution } from '@/hooks/useStocks';
 import { useFinancialAnalysis } from '@/hooks/useFinancial';
 import { StockHeader } from '@/components/stock/StockHeader';
@@ -19,7 +20,7 @@ import { AiResearchPanel } from '@/components/research/AiResearchPanel';
 import { StockNewsSection } from '@/components/stock/StockNewsSection';
 import { StockAnnouncementsSection } from '@/components/stock/StockAnnouncementsSection';
 import { InstrumentSearch } from '@/components/market/InstrumentSearch';
-import type { InstrumentSummary } from '@/types';
+import type { InstrumentSummary, Market } from '@/types';
 
 type TabKey =
   | 'overview'
@@ -69,19 +70,18 @@ export default function StockDetailPage({
     cleanExchange,
   );
 
-  // 2. Quote (independent polling)
   const {
-    data: quote,
-    isLoading: isLoadingQuote,
-    isRefetching: isRefetchingQuote,
-    error: quoteError,
-    refetch: refetchQuote,
-  } = useStockQuote(cleanSymbol, cleanExchange, {
-    refetchInterval: 15_000,
-    enabled: !isResolveError,
-  });
+    instrument: canonicalInstrument,
+    freshness: dataFreshness,
+    instrumentId: canonicalInstrumentId,
+    quote: canonicalQuote,
+    isLoadingQuote: isLoadingCanonicalQuote,
+    quoteError: canonicalQuoteError,
+    refetchQuote: refetchCanonicalQuote,
+    isLoading: isLoadingFreshness,
+    error: freshnessError,
+  } = useCanonicalInstrument(cleanSymbol, cleanExchange, !isResolveError);
 
-  // 3. Company Profile
   const {
     data: profile,
     isLoading: isLoadingProfile,
@@ -89,6 +89,48 @@ export default function StockDetailPage({
   } = useCompanyProfile(cleanSymbol, cleanExchange, {
     enabled: !isResolveError,
   });
+
+  const {
+    data: legacyQuote,
+    isLoading: isLoadingLegacyQuote,
+    isRefetching: isRefetchingLegacyQuote,
+    error: legacyQuoteError,
+    refetch: refetchLegacyQuote,
+  } = useStockQuote(cleanSymbol, cleanExchange, {
+    refetchInterval: 15_000,
+    enabled: !isResolveError && !canonicalInstrumentId,
+  });
+
+  const defaultMarket = (cleanExchange === 'BSE' ? 'bse' : 'nse') as Market;
+
+  const quote: NormalizedQuote | undefined = canonicalQuote
+  ? {
+        symbol: canonicalQuote.symbol,
+        name: profile?.name ?? canonicalInstrument?.companyName ?? cleanSymbol,
+        exchange: canonicalQuote.exchange,
+        market: profile?.market ?? defaultMarket,
+        assetType: profile?.assetType ?? 'equity',
+        currency: profile?.currency ?? 'INR',
+        price: canonicalQuote.price,
+        change: canonicalQuote.change,
+        changePercent: canonicalQuote.changePercent,
+        open: canonicalQuote.open,
+        high: canonicalQuote.high,
+        low: canonicalQuote.low,
+        previousClose: canonicalQuote.previousClose,
+        volume: canonicalQuote.volume,
+        source: canonicalQuote.source,
+        observedAt: canonicalQuote.retrievedAt,
+        freshness: canonicalQuote.freshness as NormalizedQuote['freshness'],
+        isStale: canonicalQuote.isStale,
+        retrievedAt: canonicalQuote.retrievedAt,
+      }
+    : legacyQuote;
+
+  const isLoadingQuote = canonicalInstrumentId ? isLoadingCanonicalQuote : isLoadingLegacyQuote;
+  const isRefetchingQuote = canonicalInstrumentId ? false : isRefetchingLegacyQuote;
+  const quoteError = canonicalInstrumentId ? canonicalQuoteError : legacyQuoteError;
+  const refetchQuote = canonicalInstrumentId ? refetchCanonicalQuote : refetchLegacyQuote;
 
   // 4. Financial Analysis (Statements, Deterministic Ratios, Valuation, Health Score)
   const {
@@ -101,13 +143,6 @@ export default function StockDetailPage({
     periods: 4,
     enabled: !isResolveError,
   });
-
-  const {
-    freshness: dataFreshness,
-    instrumentId: canonicalInstrumentId,
-    isLoading: isLoadingFreshness,
-    error: freshnessError,
-  } = useCanonicalInstrument(cleanSymbol, cleanExchange, !isResolveError);
 
   // Handle instrument search select
   const handleSelectStock = (item: InstrumentSummary) => {

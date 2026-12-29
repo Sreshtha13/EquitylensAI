@@ -195,6 +195,14 @@ const envSchema = z
       .nonnegative()
       .max(7 * 24 * 60 * 60 * 1000)
       .default(0),
+    FINANCIAL_DATA_QUOTE_RECONCILIATION_ENABLED: z
+      .preprocess(booleanStringToBoolean, z.boolean())
+      .default(false),
+    FINANCIAL_DATA_RECONCILIATION_TOLERANCE_PCT: z.coerce
+      .number()
+      .positive()
+      .max(10)
+      .default(1.5),
   })
   .superRefine((env, context) => {
     if (env.AI_RESEARCH_ENABLED && !env.GEMINI_API_KEY) {

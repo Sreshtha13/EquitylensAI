@@ -96,6 +96,7 @@ export class IngestionJobRepository {
     if (shouldUseMemoryPersistence() || !isDurableStoreConfigured()) {
       for (const job of memoryJobs.values()) {
         if (job.status !== 'pending' || job.attemptCount >= job.maxAttempts) continue;
+        if (job.scheduledFor && new Date(job.scheduledFor).getTime() > Date.now()) continue;
         job.status = 'running';
         job.attemptCount += 1;
         job.startedAt = job.startedAt ?? new Date().toISOString();
@@ -118,7 +119,11 @@ export class IngestionJobRepository {
   async complete(
     jobId: string,
     status: 'completed' | 'failed' | 'cancelled' | 'pending',
-    opts?: { errorDetails?: string; executionMetadata?: Record<string, unknown> },
+    opts?: {
+      errorDetails?: string;
+      executionMetadata?: Record<string, unknown>;
+      scheduledFor?: string | null;
+    },
   ): Promise<IngestionJobRecord> {
     if (shouldUseMemoryPersistence() || !isDurableStoreConfigured()) {
       const job = memoryJobs.get(jobId);
@@ -126,6 +131,8 @@ export class IngestionJobRepository {
       job.status = status;
       job.errorDetails = opts?.errorDetails ?? null;
       job.executionMetadata = opts?.executionMetadata ?? job.executionMetadata;
+      job.scheduledFor =
+        status === 'pending' ? (opts?.scheduledFor ?? job.scheduledFor) : null;
       job.completedAt = ['completed', 'failed', 'cancelled'].includes(status)
         ? new Date().toISOString()
         : job.completedAt;
@@ -141,6 +148,7 @@ export class IngestionJobRepository {
         p_status: status,
         p_error_details: opts?.errorDetails ?? null,
         p_execution_metadata: opts?.executionMetadata ?? {},
+        p_scheduled_for: status === 'pending' ? (opts?.scheduledFor ?? null) : null,
       }),
     });
 

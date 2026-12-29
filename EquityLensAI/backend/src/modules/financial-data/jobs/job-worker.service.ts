@@ -72,9 +72,11 @@ export class JobWorkerService {
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown ingestion failure';
       const retry = job.attemptCount < job.maxAttempts;
+      const retryAt = retry ? nextRetryIso(job.attemptCount) : null;
       await ingestionJobRepository.complete(job.id, retry ? 'pending' : 'failed', {
         errorDetails: message,
-        executionMetadata: { retryScheduledFor: retry ? nextRetryIso(job.attemptCount) : null },
+        executionMetadata: { retryScheduledFor: retryAt },
+        scheduledFor: retryAt,
       });
       logger.warn({ jobId: job.id, err: error }, 'Ingestion job failed');
     }

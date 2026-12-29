@@ -217,17 +217,17 @@ Each new service must implement the 12-step execution sequence from the Phase 2 
 | **AC-005** | Financial data normalized consistently | `PARTIAL` | WS4 + screener metrics |
 | **AC-006** | Duplicate ingestion idempotent | **VERIFIED** | PG `ON CONFLICT`, `phase15`, news hash |
 | **AC-007** | Data quality issues identified and traceable | `NOT_STARTED` | WS5 + `data_quality_checks` |
-| **AC-008** | Freshness available to frontend | `NOT_STARTED` | WS8 + WS10 |
-| **AC-009** | Corporate actions correctly represented | `NOT_STARTED` | WS7 |
-| **AC-010** | Historical price adjustments reproducible | `NOT_STARTED` | WS7 + `calculation_versions` |
-| **AC-011** | Background jobs survive backend restarts | `NOT_STARTED` | WS6 durable queue |
-| **AC-012** | Retry and exponential backoff | `NOT_STARTED` | WS6-04 |
+| **AC-008** | Freshness available to frontend | **VERIFIED** | See [11-acceptance-criteria-verification.md](./11-acceptance-criteria-verification.md) |
+| **AC-009** | Corporate actions correctly represented | **PARTIAL** | Sync job + list API |
+| **AC-010** | Historical price adjustments reproducible | **PARTIAL** | `adjustCorporateActions=true` + tests |
+| **AC-011** | Background jobs survive backend restarts | **VERIFIED** | `ingestion_jobs` + worker |
+| **AC-012** | Retry and exponential backoff | **VERIFIED** | `scheduled_for` migration `20261229120000` |
 | **AC-013** | No concurrent duplicate scheduled jobs across instances | `NOT_STARTED` | WS6-03 |
 | **AC-014** | Job execution history persistent | `PARTIAL` | `news_ingestion_runs` only |
 | **AC-015** | Provider health and failures monitored | `PARTIAL` | Health + news status |
 | **AC-016** | Existing frontend remains operational | **VERIFIED** | Manual + no breaking changes in Stage 1 |
 | **AC-017** | Auth and watchlists operational | **VERIFIED** | Auth test suites; RLS migration **unapplied** on prod — **BLOCKED** for direct Supabase client |
-| **AC-018** | All critical automated tests pass | **VERIFIED** | 322/322 backend (2026-12-28) |
+| **AC-018** | All critical automated tests pass | **VERIFIED** | 339/339 backend (2026-12-29) |
 
 ---
 

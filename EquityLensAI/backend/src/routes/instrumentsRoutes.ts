@@ -11,6 +11,7 @@ import {
 import {
   listInstruments,
   getInstrument,
+  getInstrumentQuote,
   getInstrumentHistoricalPrices,
   getInstrumentObservations,
   getInstrumentFinancialStatements,
@@ -30,6 +31,12 @@ instrumentsRouter.get(
   '/:id',
   validate({ params: instrumentIdParamsSchema, query: instrumentExchangeQuerySchema }),
   getInstrument,
+);
+
+instrumentsRouter.get(
+  '/:id/quote',
+  validate({ params: instrumentIdParamsSchema, query: instrumentExchangeQuerySchema }),
+  getInstrumentQuote,
 );
 
 instrumentsRouter.get(

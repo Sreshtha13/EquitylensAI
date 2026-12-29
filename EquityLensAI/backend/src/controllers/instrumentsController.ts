@@ -31,12 +31,21 @@ export const getInstrument = asyncHandler(async (req: Request, res: Response) =>
   sendSuccess(res, instrument);
 });
 
+export const getInstrumentQuote = asyncHandler(async (req: Request, res: Response) => {
+  const quote = await instrumentDataService.getQuote(
+    req.params.id!,
+    req.query.exchange as string | undefined,
+  );
+  sendSuccess(res, quote);
+});
+
 export const getInstrumentHistoricalPrices = asyncHandler(async (req: Request, res: Response) => {
   const history = await instrumentDataService.getHistoricalPrices(req.params.id!, {
     exchange: req.query.exchange as string | undefined,
     interval: (req.query.interval as CandleInterval) || 'ONE_DAY',
     from: req.query.from as string,
     to: req.query.to as string,
+    adjustCorporateActions: Boolean(req.query.adjustCorporateActions),
   });
   sendSuccess(res, history);
 });
@@ -47,6 +56,7 @@ export const getInstrumentObservations = asyncHandler(async (req: Request, res: 
     interval: 'ONE_DAY',
     from: req.query.from as string,
     to: req.query.to as string,
+    adjustCorporateActions: Boolean(req.query.adjustCorporateActions),
   });
   sendSuccess(res, {
     instrumentId: req.params.id,
@@ -55,6 +65,7 @@ export const getInstrumentObservations = asyncHandler(async (req: Request, res: 
     candles: history.candles,
     source: history.source,
     retrievedAt: history.retrievedAt,
+    ...(history.priceAdjustment !== undefined ? { priceAdjustment: history.priceAdjustment } : {}),
   });
 });
 
@@ -106,7 +117,11 @@ export const getInstrumentNews = asyncHandler(async (req: Request, res: Response
 });
 
 export const getInstrumentShareholding = asyncHandler(async (req: Request, res: Response) => {
-  await shareholdingService.getShareholding(req.params.id!);
+  const data = await shareholdingService.getShareholding(
+    req.params.id!,
+    req.query.exchange as string | undefined,
+  );
+  sendSuccess(res, data);
 });
 
 export const getInstrumentCorporateActions = asyncHandler(async (req: Request, res: Response) => {

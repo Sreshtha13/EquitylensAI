@@ -1,7 +1,13 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { getInstrumentFreshness, searchCanonicalInstruments } from '@/services/api/instruments';
+import {
+  getInstrumentFreshness,
+  getInstrumentQuote,
+  searchCanonicalInstruments,
+  type CanonicalInstrument,
+  type InstrumentQuote,
+} from '@/services/api/instruments';
 
 export function useCanonicalInstrument(symbol: string, exchange: string, enabled = true) {
   const search = useQuery({
@@ -20,10 +26,22 @@ export function useCanonicalInstrument(symbol: string, exchange: string, enabled
     staleTime: 60_000,
   });
 
+  const quote = useQuery({
+    queryKey: ['instrument-quote', instrumentId, exchange],
+    queryFn: () => getInstrumentQuote(instrumentId!, exchange),
+    enabled: Boolean(instrumentId),
+    staleTime: 10_000,
+    refetchInterval: 15_000,
+  });
+
   return {
-    instrument: search.data?.items?.[0],
+    instrument: search.data?.items?.[0] as CanonicalInstrument | undefined,
     instrumentId,
     freshness: freshness.data,
+    quote: quote.data as InstrumentQuote | undefined,
+    isLoadingQuote: quote.isLoading,
+    quoteError: quote.error,
+    refetchQuote: quote.refetch,
     isLoading: search.isLoading || freshness.isLoading,
     error: search.error ?? freshness.error,
   };

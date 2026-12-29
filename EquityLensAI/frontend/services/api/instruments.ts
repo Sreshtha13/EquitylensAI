@@ -46,3 +46,32 @@ export async function getInstrumentFreshness(
     `/api/v1/data/freshness/${encodeURIComponent(instrumentId)}`,
   );
 }
+
+export type InstrumentQuote = {
+  instrumentId: string;
+  symbol: string;
+  exchange: string;
+  price: number | null;
+  change: number | null;
+  changePercent: number | null;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  previousClose: number | null;
+  volume: number | null;
+  source: string;
+  freshness: string;
+  isStale: boolean;
+  retrievedAt: string;
+  reconciliationStatus?: 'SKIPPED' | 'VERIFIED' | 'CONFLICTED';
+};
+
+export async function getInstrumentQuote(
+  instrumentId: string,
+  exchange?: string,
+): Promise<InstrumentQuote> {
+  const params = exchange ? `?exchange=${encodeURIComponent(exchange)}` : '';
+  return apiClient.get<InstrumentQuote>(
+    `/api/v1/instruments/${encodeURIComponent(instrumentId)}/quote${params}`,
+  );
+}

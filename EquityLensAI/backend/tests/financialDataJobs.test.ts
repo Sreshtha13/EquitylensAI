@@ -55,6 +55,20 @@ describe('Financial data job queue (memory)', () => {
     expect(result.metadata?.skipped).toBe('memory_mode');
     expect(result.recordsAccepted).toBe(0);
   });
+
+  it('respects scheduled_for before reclaiming pending jobs (memory)', async () => {
+    const job = await ingestionJobRepository.enqueue({
+      jobType: 'STOCK_MASTER_SYNC',
+      payload: {},
+    });
+    const future = new Date(Date.now() + 60_000).toISOString();
+    await ingestionJobRepository.complete(job.id, 'pending', {
+      errorDetails: 'transient',
+      scheduledFor: future,
+    });
+    const claimed = await ingestionJobRepository.claimNext('w-delay');
+    expect(claimed).toBeNull();
+  });
 });
 
 describe('Financial data job worker smoke', () => {

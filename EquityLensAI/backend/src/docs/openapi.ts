@@ -735,6 +735,14 @@ export const openApiSpec = {
         },
       },
     },
+    '/api/v1/instruments/{id}/quote': {
+      get: {
+        tags: ['Instruments'],
+        summary: 'Live quote for canonical instrument',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: { '200': { description: 'Quote with optional provider reconciliation status' } },
+      },
+    },
     '/api/v1/instruments/{id}/historical-prices': {
       get: {
         tags: ['Instruments'],

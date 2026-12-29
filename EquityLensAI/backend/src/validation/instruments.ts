@@ -22,6 +22,10 @@ export const instrumentExchangeQuerySchema = z.object({
 
 export const instrumentHistoricalQuerySchema = z.object({
   exchange: z.string().trim().toUpperCase().optional(),
+  adjustCorporateActions: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
   interval: z.enum(CANDLE_INTERVALS).default('ONE_DAY'),
   from: z
     .string()

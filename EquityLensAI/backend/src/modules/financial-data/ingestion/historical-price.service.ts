@@ -12,6 +12,7 @@ import { validateMarketObservation } from '../quality/market-observation-validat
 import { financialDataProviderRegistry } from '../providers/provider.registry.js';
 import type { IngestionJobRecord } from '../jobs/job-types.js';
 import type { IngestionRunResult } from './ingestion.types.js';
+import { reconcileEodCloseIfEnabled } from '../quality/quote-reconciliation.helper.js';
 
 type HistoricalPayload = {
   instrumentId: string;
@@ -122,6 +123,19 @@ export async function runHistoricalPriceIngestion(
     relatedEntityType: 'market_observation',
     relatedEntityId: instrument.id,
   });
+
+  const lastCandle = history.candles[history.candles.length - 1];
+  if (lastCandle?.close) {
+    const eodReconciliation = await reconcileEodCloseIfEnabled({
+      exchange: listing.exchange,
+      symbol: listing.tradingSymbol,
+      historySource: history.source,
+      lastClose: lastCandle.close,
+    });
+    if (eodReconciliation === 'CONFLICTED') {
+      warnings += 1;
+    }
+  }
 
   logger.info(
     { jobId: job.id, accepted, rejected, warnings, provider: adapter.providerCode },
