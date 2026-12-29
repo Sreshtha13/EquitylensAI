@@ -67,7 +67,8 @@ class YahooFinancialProvider implements FinancialProvider {
         Record<string, unknown> | undefined;
 
       const name = (priceObj?.['longName'] ?? priceObj?.['shortName'] ?? request.symbol) as string;
-      const currency = (priceObj?.['currency'] ?? finObj?.['financialCurrency'] ?? 'INR') as string;
+      const listingCurrency = (priceObj?.['currency'] ?? 'INR') as string;
+      const currency = (finObj?.['financialCurrency'] ?? listingCurrency) as string;
 
       // 2. Fetch multi-year annual statement history via fundamentalsTimeSeries
       let annualTs: Record<string, unknown>[] = [];

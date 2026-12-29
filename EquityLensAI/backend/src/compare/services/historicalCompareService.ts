@@ -37,7 +37,7 @@ export class HistoricalCompareService {
   async compareHistory(
     targets: ComparisonCompanyTarget[],
     options: {
-      period?: SupportedPeriod;
+      period?: SupportedPeriod | 'quarterly';
       interval?: '1M' | '3M' | '6M' | '1Y' | '5Y';
       includeIndex?: boolean;
     } = {},
@@ -50,7 +50,7 @@ export class HistoricalCompareService {
       );
     }
 
-    const period: SupportedPeriod = options.period || 'annual';
+    const period: SupportedPeriod | 'quarterly' = options.period || 'annual';
     const interval = options.interval || '1Y';
     const from = computeFromDate(interval);
     const to = new Date().toISOString().split('T')[0]!;
@@ -65,9 +65,10 @@ export class HistoricalCompareService {
             symbol: target.symbol,
             exchange: target.exchange,
             annualPeriods: 4,
+            period: period === 'quarterly' ? 'quarterly' : period === 'ttm' ? 'ttm' : 'annual',
           });
 
-          const stmts = analysis.annualHistory;
+          const stmts = period === 'quarterly' ? analysis.quarterlyHistory : analysis.annualHistory;
 
           const points: HistoricalFinancialPoint[] = stmts.map((stmt) => {
             const inc = stmt.income;

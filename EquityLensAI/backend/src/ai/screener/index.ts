@@ -98,9 +98,8 @@ const unsupportedContextPhrases: Array<{ pattern: RegExp; warning: string }> = [
     warning: 'Consolidated and standalone statement scope is not reported by the current provider.',
   },
   {
-    pattern:
-      /\b(?:sector|industry|market capitalization|market cap|market value|large[\s-]?cap)\b/i,
-    warning: 'Sector, industry, and market capitalization filters are not supported.',
+    pattern: /\blarge[\s-]?cap\b/i,
+    warning: 'Large-cap is qualitative. Use an explicit market-cap threshold such as market cap above 200000000000.',
   },
   {
     pattern: /\b(?:positive free cash flow|positive operating cash flow|profitable companies)\b/i,

@@ -31,7 +31,7 @@ export class SavedComparisonService {
       description?: string | null;
       symbols: ComparisonCompanyTarget[];
       metrics?: string[];
-      period?: SupportedPeriod;
+      period?: SupportedPeriod | 'quarterly';
       scope?: 'consolidated' | 'standalone';
     },
   ): Promise<SavedComparison> {
@@ -78,7 +78,7 @@ export class SavedComparisonService {
       description?: string | null;
       symbols?: ComparisonCompanyTarget[];
       metrics?: string[];
-      period?: SupportedPeriod;
+      period?: SupportedPeriod | 'quarterly';
       scope?: 'consolidated' | 'standalone';
     },
   ): Promise<SavedComparison> {

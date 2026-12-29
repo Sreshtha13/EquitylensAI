@@ -114,11 +114,6 @@ describe('AI stock screener interpretation', () => {
       undefined,
       client,
     );
-    const sector = await interpretScreenerQuery(
-      { query: 'Find technology sector companies with ROE above 15%.' },
-      undefined,
-      client,
-    );
     const unsupportedExchange = await interpretScreenerQuery(
       { query: 'Find Nasdaq companies with ROE above 15%.' },
       undefined,
@@ -127,13 +122,40 @@ describe('AI stock screener interpretation', () => {
 
     expect(quarterly.clarificationNeeded).toBe(true);
     expect(scope.clarificationNeeded).toBe(true);
-    expect(sector.clarificationNeeded).toBe(true);
     expect(unsupportedExchange.clarificationNeeded).toBe(true);
     expect(quarterly.filters).toEqual([]);
     expect(scope.filters).toEqual([]);
-    expect(sector.filters).toEqual([]);
     expect(unsupportedExchange.filters).toEqual([]);
     expect(client.generate).not.toHaveBeenCalled();
+  });
+
+  it('accepts sector classification filters from the model', async () => {
+    loadEnv({
+      NODE_ENV: 'test',
+      GEMINI_API_KEY: 'test-only-not-a-credential',
+      AI_RESEARCH_ENABLED: 'true',
+    });
+
+    const result = await interpretScreenerQuery(
+      { query: 'Find technology sector companies with ROE above 15%.' },
+      undefined,
+      fakeClient(
+        modelResponse({
+          filters: [
+            { field: 'sector', operator: 'eq', value: 'Technology', upperValue: null },
+            { field: 'roe', operator: 'gt', value: 15, upperValue: null },
+          ],
+        }),
+      ),
+    );
+
+    expect(result.clarificationNeeded).toBe(false);
+    expect(result.filters).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ field: 'sector', operator: 'eq', value: 'Technology' }),
+        expect.objectContaining({ field: 'roe', operator: 'gt', value: 15 }),
+      ]),
+    );
   });
 
   it('does not activate model filters when Gemini asks for clarification or conflicts on exchange', async () => {
@@ -186,7 +208,7 @@ describe('AI stock screener interpretation', () => {
         undefined,
         fakeClient(
           modelResponse({
-            filters: [{ field: 'market_cap', operator: 'gt', value: 100000, upperValue: null }],
+            filters: [{ field: 'enterprise_value', operator: 'gt', value: 100000, upperValue: null }],
           }),
         ),
       ),
@@ -271,7 +293,7 @@ describe('AI stock screener API', () => {
         }),
       ]),
     );
-    expect(response.body.data.some((item: { id: string }) => item.id === 'market_cap')).toBe(false);
+    expect(response.body.data.some((item: { id: string }) => item.id === 'market_cap')).toBe(true);
   });
 
   it('rejects invalid execution filters and reports database errors without leaking credentials', async () => {
@@ -279,7 +301,7 @@ describe('AI stock screener API', () => {
       .post('/api/v1/ai/screener')
       .send({
         query: 'Companies with a high score.',
-        filters: [{ field: 'market_cap', operator: 'gt', value: 100000 }],
+        filters: [{ field: 'enterprise_value', operator: 'gt', value: 100000 }],
         logic: 'AND',
       });
     expect(invalid.status).toBe(400);

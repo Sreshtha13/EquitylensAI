@@ -333,6 +333,101 @@ export type FinancialHealthScore = {
   scoredAt: string;
 };
 
+export type FinancialAnalysisPeriod = 'annual' | 'quarterly' | 'ttm';
+
+export type StatementScopeStatus = 'unverified' | 'consolidated' | 'standalone';
+
+export type ValuationHistoryPoint = {
+  periodEndDate: string;
+  price: number | null;
+  peRatio: number | null;
+  priceToBook: number | null;
+  evToEbitda: number | null;
+  peNotMeaningful: boolean;
+};
+
+export type ValuationHistoryResponse = {
+  symbol: string;
+  exchange: string;
+  currency: string;
+  source: string;
+  retrievedAt: string;
+  isStale: boolean;
+  points: ValuationHistoryPoint[];
+};
+
+export type ShareholdingPatternBreakdown = {
+  promoterPercent: number | null;
+  fiiPercent: number | null;
+  diiPercent: number | null;
+  publicPercent: number | null;
+  asOfDate: string | null;
+};
+
+export type ShareholdingResearchResponse = {
+  instrumentId: string | null;
+  symbol: string;
+  exchange: string;
+  availability: 'structured' | 'announcements_only' | 'unavailable';
+  structuredPattern: ShareholdingPatternBreakdown | null;
+  relatedAnnouncements: Array<{
+    id: string;
+    title: string;
+    publishedAt: string;
+    source: string;
+    category: string;
+    url: string | null;
+  }>;
+  disclaimer: string;
+  retrievedAt: string;
+};
+
+export type CorporateActionItem = {
+  id: string;
+  actionType: string;
+  announcementDate: string | null;
+  exDate: string | null;
+  recordDate: string | null;
+  effectiveDate: string | null;
+  ratioNumerator: number | null;
+  ratioDenominator: number | null;
+  amountPerShare: number | null;
+  currency: string | null;
+  title?: string | null;
+  sourceUrl?: string | null;
+};
+
+export type CorporateActionsResearchResponse = {
+  instrumentId: string | null;
+  symbol: string;
+  exchange: string;
+  items: CorporateActionItem[];
+  source: 'corporate_actions' | 'announcements' | 'unavailable';
+  retrievedAt: string;
+};
+
+export type SegmentFinancialsResponse = {
+  symbol: string;
+  exchange: string;
+  availability: 'unavailable' | 'available';
+  segments: Array<{
+    name: string;
+    revenue: number | null;
+    operatingProfit: number | null;
+    periodEndDate: string | null;
+  }>;
+  disclaimer: string;
+  retrievedAt: string;
+};
+
+export type BenchmarkHistoryResponse = {
+  symbol: string;
+  name: string;
+  candles: Array<{ timestamp: string; close: number }>;
+  source: string;
+  retrievedAt: string;
+};
+
 /** Fully assembled financial analysis for one symbol */
 export type FinancialAnalysis = {
   symbol: string;
@@ -352,6 +447,9 @@ export type FinancialAnalysis = {
   source: string;
   retrievedAt: string;
   isStale: boolean;
+  analysisPeriod?: FinancialAnalysisPeriod;
+  statementScope?: StatementScopeStatus;
+  scopeNote?: string;
 };
 
 // ─── Phase 6: Authentication, User Profiles, Watchlists, Favorites & Preferences ───
@@ -1019,6 +1117,9 @@ export const SCREENER_METRIC_DOMAINS = [
   'liquidity',
   'cash_flow',
   'financial_health',
+  'classification',
+  'size',
+  'performance',
 ] as const;
 export type ScreenerMetricDomain = (typeof SCREENER_METRIC_DOMAINS)[number];
 
@@ -1039,7 +1140,14 @@ export const SCREENER_SUPPORTED_METRICS = [
   'free_cash_flow_margin',
   'pe_ratio',
   'price_to_book',
+  'price_to_sales',
+  'ev_to_ebitda',
   'financial_health_score',
+  'market_cap',
+  'return_1y',
+  'return_3y',
+  'sector',
+  'industry',
 ] as const;
 export type ScreenerMetric = (typeof SCREENER_SUPPORTED_METRICS)[number];
 
@@ -1059,7 +1167,7 @@ export type ScreenerCondition = {
   id?: string | undefined;
   field: ScreenerMetric;
   operator: ScreenerOperator;
-  value: number;
+  value: number | string;
   upperValue?: number | null | undefined;
 };
 
@@ -1138,7 +1246,8 @@ export type ScreenerMetricCatalogItem = {
   label: string;
   description: string;
   category: ScreenerMetricDomain;
-  unit: 'percent' | 'ratio' | 'score';
+  unit: 'percent' | 'ratio' | 'score' | 'currency' | 'text';
+  valueType?: 'number' | 'text';
   aliases: readonly string[];
   analysisPath: string;
   periods: readonly SupportedPeriod[];
@@ -1162,6 +1271,7 @@ export type ComparisonCompanySummary = {
   exchange: string;
   name: string;
   currency: string;
+  statementCurrency?: string | null;
   marketCap: number | null;
   price: number | null;
   quoteObservedAt: string | null;
@@ -1182,14 +1292,14 @@ export type CompanyComparisonMetricRow = {
 
 export type CompanyComparisonRequest = {
   symbols: ComparisonCompanyTarget[];
-  period?: SupportedPeriod | undefined;
+  period?: SupportedPeriod | 'quarterly' | undefined;
   scope?: 'consolidated' | 'standalone' | undefined;
   metrics?: string[] | undefined;
 };
 
 export type CompanyComparisonResult = {
   companies: ComparisonCompanySummary[];
-  period: SupportedPeriod;
+  period: SupportedPeriod | 'quarterly';
   scope: 'consolidated' | 'standalone';
   metricsRows: CompanyComparisonMetricRow[];
   retrievedAt: string;
@@ -1243,7 +1353,7 @@ export type BenchmarkMetricStat = {
 
 export type PeerBenchmarkResponse = {
   symbols: string[];
-  period: SupportedPeriod;
+  period: SupportedPeriod | 'quarterly';
   benchmarks: BenchmarkMetricStat[];
   calculatedAt: string;
   warnings: string[];
@@ -1266,7 +1376,7 @@ export type NormalizedPricePoint = {
 };
 
 export type HistoricalComparisonResult = {
-  period: SupportedPeriod;
+  period: SupportedPeriod | 'quarterly';
   financialTrends: Record<string, HistoricalFinancialPoint[]>;
   pricePerformance: {
     interval: '1M' | '3M' | '6M' | '1Y' | '5Y';
@@ -1298,7 +1408,7 @@ export type SavedComparison = {
   description: string | null;
   symbols: ComparisonCompanyTarget[];
   metrics?: string[] | undefined;
-  period: SupportedPeriod;
+  period: SupportedPeriod | 'quarterly';
   scope: 'consolidated' | 'standalone';
   schemaVersion: 1;
   createdAt: string;

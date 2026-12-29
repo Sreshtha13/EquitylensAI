@@ -12,7 +12,7 @@ type SaveComparisonModalProps = {
   isOpen: boolean;
   onClose: () => void;
   selectedSymbols: ComparisonCompanyTarget[];
-  period: SupportedPeriod;
+  period: SupportedPeriod | 'quarterly';
   scope: 'consolidated' | 'standalone';
   onSaved?: (saved: SavedComparison) => void;
 };
@@ -46,7 +46,7 @@ export function SaveComparisonModal({
       const payload: {
         name: string;
         symbols: ComparisonCompanyTarget[];
-        period: SupportedPeriod;
+        period: SupportedPeriod | 'quarterly';
         scope: 'consolidated' | 'standalone';
         description?: string;
       } = {

@@ -9,6 +9,7 @@ import { listFavorites, addFavorite, removeFavorite } from '@/services/api/favor
 import { AddToWatchlistModal } from './AddToWatchlistModal';
 import { CreateAlertModal } from '../alerts/CreateAlertModal';
 import { TransactionModal } from '../portfolio/TransactionModal';
+import { CreateProjectModal } from '../research/CreateProjectModal';
 import type { CompanyProfile, NormalizedQuote, SupportedExchange } from '@equitylensai/shared';
 
 type StockHeaderProps = {
@@ -16,6 +17,8 @@ type StockHeaderProps = {
   exchange: string;
   profile?: CompanyProfile | undefined;
   quote?: NormalizedQuote | undefined;
+  marketCap?: number | null | undefined;
+  currency?: string | undefined;
   isLoadingQuote?: boolean;
   isRefetchingQuote?: boolean;
   quoteError?: Error | null;
@@ -27,6 +30,8 @@ export function StockHeader({
   exchange,
   profile,
   quote,
+  marketCap,
+  currency,
   isLoadingQuote,
   isRefetchingQuote,
   quoteError,
@@ -38,6 +43,7 @@ export function StockHeader({
   const [watchlistModalOpen, setWatchlistModalOpen] = useState(false);
   const [alertModalOpen, setAlertModalOpen] = useState(false);
   const [portfolioModalOpen, setPortfolioModalOpen] = useState(false);
+  const [researchModalOpen, setResearchModalOpen] = useState(false);
 
   const { data: favorites = [] } = useQuery({
     queryKey: ['favorites'],
@@ -109,6 +115,11 @@ export function StockHeader({
             {profile?.sector && (
               <span className="rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 text-xs font-semibold text-indigo-300">
                 {profile.sector}
+              </span>
+            )}
+            {profile?.industry && (
+              <span className="rounded-lg border border-white/10 bg-slate-800/80 px-2.5 py-1 text-xs font-semibold text-slate-300">
+                {profile.industry}
               </span>
             )}
 
@@ -202,6 +213,19 @@ export function StockHeader({
                 />
               </svg>
               <span>Add to Portfolio</span>
+            </button>
+
+            <button
+              onClick={() => {
+                if (!isAuthenticated) {
+                  router.push(`/login?redirect=/stocks/${exchange}/${symbol}`);
+                  return;
+                }
+                setResearchModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-slate-800/80 px-3.5 py-2 text-xs font-semibold text-slate-200 shadow hover:bg-slate-700 hover:text-white transition"
+            >
+              Save research
             </button>
 
             <Link
@@ -357,6 +381,20 @@ export function StockHeader({
                 {quote.volume !== null ? quote.volume.toLocaleString() : '—'}
               </div>
             </div>
+            <div className="col-span-2 rounded-2xl border border-white/5 bg-slate-950/50 p-3.5 sm:col-span-1">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                Market Cap
+              </div>
+              <div className="mt-1 text-sm font-bold text-white font-mono">
+                {marketCap !== null && marketCap !== undefined
+                  ? `${currency === 'USD' ? '$' : '₹'}${
+                      currency === 'USD'
+                        ? (marketCap / 1e9).toFixed(2) + 'B'
+                        : (marketCap / 1e7).toFixed(2) + ' Cr'
+                    }`
+                  : '—'}
+              </div>
+            </div>
           </div>
 
           {/* Timestamps Provenance Footer */}
@@ -398,6 +436,13 @@ export function StockHeader({
         initialPrice={quote?.price ?? undefined}
         isOpen={portfolioModalOpen}
         onClose={() => setPortfolioModalOpen(false)}
+      />
+
+      <CreateProjectModal
+        isOpen={researchModalOpen}
+        onClose={() => setResearchModalOpen(false)}
+        initialSymbol={symbol}
+        initialExchange={exchange}
       />
     </div>
   );

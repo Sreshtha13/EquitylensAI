@@ -46,7 +46,7 @@ export function getSuggestedPeers(
 
 export function getPeerBenchmarks(
   symbols: ComparisonCompanyTarget[],
-  period: SupportedPeriod = 'annual',
+  period: SupportedPeriod | 'quarterly' = 'annual',
   scope: 'consolidated' | 'standalone' = 'consolidated',
 ): Promise<PeerBenchmarkResponse> {
   return apiClient.post<PeerBenchmarkResponse>('/api/v1/compare/benchmarks', {
@@ -61,7 +61,7 @@ export function getPeerBenchmarks(
 export function getHistoricalComparison(
   symbols: ComparisonCompanyTarget[],
   interval: '1M' | '3M' | '6M' | '1Y' | '5Y' = '1Y',
-  period: SupportedPeriod = 'annual',
+  period: SupportedPeriod | 'quarterly' = 'annual',
 ): Promise<HistoricalComparisonResult> {
   return apiClient.post<HistoricalComparisonResult>('/api/v1/compare/history', {
     symbols,
@@ -74,7 +74,7 @@ export function getHistoricalComparison(
 
 export function getAiComparisonAnalysis(
   symbols: ComparisonCompanyTarget[],
-  period: SupportedPeriod = 'annual',
+  period: SupportedPeriod | 'quarterly' = 'annual',
 ): Promise<AiComparisonAnalysis> {
   return apiClient.post<AiComparisonAnalysis>('/api/v1/ai/comparison-analysis', {
     symbols,
@@ -96,7 +96,7 @@ export function createSavedComparison(payload: {
   name: string;
   description?: string;
   symbols: ComparisonCompanyTarget[];
-  period?: SupportedPeriod;
+  period?: SupportedPeriod | 'quarterly';
   scope?: 'consolidated' | 'standalone';
   metrics?: string[];
 }): Promise<SavedComparison> {
@@ -109,7 +109,7 @@ export function updateSavedComparison(
     name?: string;
     description?: string;
     symbols?: ComparisonCompanyTarget[];
-    period?: SupportedPeriod;
+    period?: SupportedPeriod | 'quarterly';
     scope?: 'consolidated' | 'standalone';
     metrics?: string[];
   },

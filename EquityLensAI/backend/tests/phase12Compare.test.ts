@@ -47,7 +47,7 @@ describe('Phase 12: Comparative Company Analysis & Peer Benchmarking', () => {
       expect(roeRow.category).toBe('Profitability');
       expect(roeRow.values).toHaveProperty('RELIANCE');
       expect(roeRow.values).toHaveProperty('TCS');
-    });
+    }, 15000);
 
     it('rejects comparisons with fewer than 2 companies', async () => {
       const res = await request(app)

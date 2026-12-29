@@ -20,7 +20,14 @@ export type ScreenerMetric =
   | 'free_cash_flow_margin'
   | 'pe_ratio'
   | 'price_to_book'
-  | 'financial_health_score';
+  | 'price_to_sales'
+  | 'ev_to_ebitda'
+  | 'financial_health_score'
+  | 'market_cap'
+  | 'return_1y'
+  | 'return_3y'
+  | 'sector'
+  | 'industry';
 
 export type ScreenerPeriod = 'annual' | 'ttm';
 export type ScreenerOperator = 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'between';
@@ -29,7 +36,8 @@ export type ScreenerMetricDefinition = {
   label: string;
   description: string;
   category: ScreenerMetricDomain;
-  unit: 'percent' | 'ratio' | 'score';
+  unit: 'percent' | 'ratio' | 'score' | 'currency' | 'text';
+  valueType?: 'number' | 'text';
   aliases: readonly string[];
   analysisPath: string;
   periods: readonly ScreenerPeriod[];
@@ -225,7 +233,88 @@ export const SCREENER_METRICS: Record<ScreenerMetric, ScreenerMetricDefinition> 
     minimum: 0,
     maximum: 100,
   },
+  price_to_sales: {
+    label: 'Price-to-sales ratio',
+    description: 'Market capitalization divided by total revenue.',
+    category: 'valuation',
+    unit: 'ratio',
+    aliases: ['price-to-sales', 'price to sales', 'p/s'],
+    analysisPath: 'valuation.priceToSales',
+    periods: ['annual', 'ttm'],
+    minimum: -10000,
+    maximum: 10000,
+  },
+  ev_to_ebitda: {
+    label: 'EV/EBITDA',
+    description: 'Enterprise value divided by EBITDA.',
+    category: 'valuation',
+    unit: 'ratio',
+    aliases: ['ev/ebitda', 'ev to ebitda', 'enterprise value to ebitda'],
+    analysisPath: 'valuation.evToEbitda',
+    periods: ['annual', 'ttm'],
+    minimum: -10000,
+    maximum: 10000,
+  },
+  market_cap: {
+    label: 'Market capitalization',
+    description: 'Latest price multiplied by shares outstanding, in the listing currency.',
+    category: 'size',
+    unit: 'currency',
+    aliases: ['market cap', 'market capitalization', 'market value'],
+    analysisPath: 'valuation.marketCap',
+    periods: ['annual', 'ttm'],
+    minimum: 0,
+    maximum: 1e16,
+  },
+  return_1y: {
+    label: '1-year price return',
+    description: 'Cumulative price return over approximately one year.',
+    category: 'performance',
+    unit: 'percent',
+    aliases: ['1 year return', '1y return', 'one year return'],
+    analysisPath: 'performance.return1y',
+    periods: ['annual', 'ttm'],
+    minimum: -100,
+    maximum: 10000,
+  },
+  return_3y: {
+    label: '3-year price return',
+    description: 'Cumulative price return over approximately three years.',
+    category: 'performance',
+    unit: 'percent',
+    aliases: ['3 year return', '3y return', 'three year return'],
+    analysisPath: 'performance.return3y',
+    periods: ['annual', 'ttm'],
+    minimum: -100,
+    maximum: 10000,
+  },
+  sector: {
+    label: 'Sector',
+    description: 'Verified sector classification from the company profile.',
+    category: 'classification',
+    unit: 'text',
+    valueType: 'text',
+    aliases: ['sector'],
+    analysisPath: 'profile.sector',
+    periods: ['annual', 'ttm'],
+    minimum: 0,
+    maximum: 0,
+  },
+  industry: {
+    label: 'Industry',
+    description: 'Verified industry classification from the company profile.',
+    category: 'classification',
+    unit: 'text',
+    valueType: 'text',
+    aliases: ['industry'],
+    analysisPath: 'profile.industry',
+    periods: ['annual', 'ttm'],
+    minimum: 0,
+    maximum: 0,
+  },
 };
+
+export const TEXT_SCREENER_FIELDS = new Set(['sector', 'industry']);
 
 export const screenerOperatorSchema = z.enum(['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between']);
 export const screenerPeriodSchema = z.enum(['annual', 'ttm']);
@@ -235,7 +324,7 @@ const filterShape = z
     id: z.string().optional(),
     field: z.string().min(1).max(60),
     operator: screenerOperatorSchema,
-    value: z.number().finite(),
+    value: z.union([z.number().finite(), z.string().trim().min(1).max(80)]),
     upperValue: z.number().finite().nullable().optional(),
   })
   .strict();
@@ -247,6 +336,33 @@ export const screenerFilterSchema = filterShape.superRefine((filter, context) =>
       code: z.ZodIssueCode.custom,
       path: ['field'],
       message: 'This metric is not in the screener allowlist.',
+    });
+    return;
+  }
+
+  if (metric.valueType === 'text' || TEXT_SCREENER_FIELDS.has(filter.field)) {
+    if (typeof filter.value !== 'string') {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['value'],
+        message: `${metric.label} requires a text value.`,
+      });
+    }
+    if (filter.operator !== 'eq' && filter.operator !== 'neq') {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['operator'],
+        message: `${metric.label} supports only equality filters.`,
+      });
+    }
+    return;
+  }
+
+  if (typeof filter.value !== 'number') {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['value'],
+      message: `${metric.label} requires a numeric value.`,
     });
     return;
   }
@@ -377,7 +493,7 @@ export const screenerStrategyDefinitionSchema = z
       })
       .strict()
       .default({ field: 'symbol', direction: 'asc' }),
-    selectedColumns: z.array(z.string().max(60)).max(20).optional(),
+    selectedColumns: z.array(z.string().max(60)).max(32).optional(),
   })
   .strict()
   .superRefine((def, context) => {
@@ -479,7 +595,7 @@ export const screenerModelResponseSchema = z
           .object({
             field: z.string().min(1).max(60),
             operator: screenerOperatorSchema,
-            value: z.number().finite(),
+            value: z.union([z.number().finite(), z.string().trim().min(1).max(80)]),
             upperValue: z.number().finite().nullable(),
           })
           .strict(),
@@ -511,7 +627,7 @@ export const screenerModelJsonSchema = {
         properties: {
           field: { type: 'STRING', enum: Object.keys(SCREENER_METRICS) },
           operator: { type: 'STRING', enum: screenerOperatorSchema.options },
-          value: { type: 'NUMBER' },
+          value: { anyOf: [{ type: 'NUMBER' }, { type: 'STRING' }] },
           upperValue: { type: 'NUMBER', nullable: true },
         },
         required: ['field', 'operator', 'value', 'upperValue'],

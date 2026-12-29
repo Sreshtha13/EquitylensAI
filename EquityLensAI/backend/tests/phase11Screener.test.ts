@@ -65,7 +65,7 @@ describe('Phase 11: Central Metric Registry', () => {
       expect(item.label).toBeDefined();
       expect(item.description).toBeDefined();
       expect(item.category).toBeDefined();
-      expect(item.unit).toMatch(/^(percent|ratio|score)$/);
+      expect(item.unit).toMatch(/^(percent|ratio|score|currency|text)$/);
       expect(item.minimum).toBeLessThanOrEqual(item.maximum);
       expect(item.periods.length).toBeGreaterThan(0);
     }
@@ -75,7 +75,9 @@ describe('Phase 11: Central Metric Registry', () => {
     const res = await request(app).get('/api/v1/screener/metrics');
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.data)).toBe(true);
-    expect(res.body.data.length).toBe(17);
+    expect(res.body.data.length).toBe(24);
+    expect(res.body.data.some((item: { id: string }) => item.id === 'market_cap')).toBe(true);
+    expect(res.body.data.some((item: { id: string }) => item.id === 'sector')).toBe(true);
   });
 });
 

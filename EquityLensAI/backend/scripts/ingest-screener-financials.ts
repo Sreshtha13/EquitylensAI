@@ -1,4 +1,5 @@
 import { financialService } from '../src/financial/financialService.js';
+import { marketService } from '../src/market/marketService.js';
 import { initializeInstruments } from '../src/market/instruments/ingestion.js';
 import { instrumentRepository } from '../src/market/instruments/repository.js';
 import type { InstrumentRecord } from '../src/market/types.js';
@@ -48,6 +49,66 @@ function selectInstruments(
       (!exchange || instrument.exchange === exchange),
   );
   return limit ? selected.slice(0, limit) : selected;
+}
+
+async function loadScreenerExtras(
+  symbol: string,
+  exchange: string,
+  fallbackMarketCap: number | null,
+): Promise<{
+  sector: string | null;
+  industry: string | null;
+  marketCap: number | null;
+  return1y: number | null;
+  return3y: number | null;
+}> {
+  let sector: string | null = null;
+  let industry: string | null = null;
+  let marketCap = fallbackMarketCap;
+  try {
+    const profile = await marketService.getCompanyProfile({ symbol, exchange });
+    sector = profile.sector;
+    industry = profile.industry;
+    if (marketCap === null && profile.sharesOutstanding) {
+      try {
+        const quote = await marketService.getQuote({ symbol, exchange });
+        if (quote.price !== null) marketCap = quote.price * profile.sharesOutstanding;
+      } catch {
+        // Keep market cap unavailable rather than estimating.
+      }
+    }
+  } catch {
+    // Classification stays unavailable when the profile provider fails.
+  }
+
+  const return1y = await cumulativeReturn(symbol, exchange, 365);
+  const return3y = await cumulativeReturn(symbol, exchange, 365 * 3);
+  return { sector, industry, marketCap, return1y, return3y };
+}
+
+async function cumulativeReturn(
+  symbol: string,
+  exchange: string,
+  days: number,
+): Promise<number | null> {
+  try {
+    const to = new Date();
+    const from = new Date(to.getTime() - days * 86400000);
+    const history = await marketService.getHistoricalPrices({
+      symbol,
+      exchange,
+      interval: 'ONE_DAY',
+      from: from.toISOString(),
+      to: to.toISOString(),
+    });
+    const candles = history.candles.filter((c) => typeof c.close === 'number' && c.close > 0);
+    if (candles.length < 2) return null;
+    const first = candles[0]!.close;
+    const last = candles[candles.length - 1]!.close;
+    return ((last - first) / first) * 100;
+  } catch {
+    return null;
+  }
 }
 
 async function main() {
@@ -102,6 +163,7 @@ async function main() {
             exchange,
             annualPeriods: 4,
           });
+          const extras = await loadScreenerExtras(instrument.symbol, exchange, analysis.valuation.marketCap.value);
           return {
             symbol: instrument.symbol,
             rows: buildScreenerRows(analysis, {
@@ -109,6 +171,7 @@ async function main() {
               name: instrument.name,
               exchange: exchange as 'NSE' | 'BSE',
               currency: instrument.currency,
+              ...extras,
             }),
           };
         } catch (error) {

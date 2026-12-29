@@ -42,6 +42,10 @@ export type FinancialDataRequest = {
   exchange?: string | undefined;
   /** Number of annual periods to retrieve (default: 4) */
   annualPeriods?: number | undefined;
+  /** Ratio base period. Defaults to TTM when available, otherwise latest annual. */
+  period?: 'annual' | 'quarterly' | 'ttm' | undefined;
+  /** Requested statement scope. Current providers do not verify consolidated vs standalone. */
+  scope?: 'consolidated' | 'standalone' | undefined;
 };
 
 /** Raw financial data returned by a provider before normalisation */

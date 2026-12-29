@@ -10,7 +10,7 @@ import { getAiComparisonAnalysis } from '@/services/api/compare';
 
 type AiComparisonPanelProps = {
   selectedSymbols: ComparisonCompanyTarget[];
-  period?: SupportedPeriod;
+  period?: SupportedPeriod | 'quarterly';
 };
 
 export function AiComparisonPanel({ selectedSymbols, period = 'annual' }: AiComparisonPanelProps) {

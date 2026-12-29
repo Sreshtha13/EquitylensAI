@@ -22,7 +22,7 @@ function mapRowToDomain(row: SavedComparisonRow): SavedComparison {
     description: row.description ?? null,
     symbols: row.symbols,
     metrics: row.metrics ?? undefined,
-    period: row.period as SupportedPeriod,
+    period: row.period as SupportedPeriod | 'quarterly',
     scope: row.scope as 'consolidated' | 'standalone',
     schemaVersion: 1,
     createdAt: row.created_at,

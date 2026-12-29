@@ -14,7 +14,15 @@ export function useFinancialAnalysis(
   const isEnabled = Boolean(symbol && (options?.enabled ?? true));
 
   return useQuery({
-    queryKey: ['financial', 'analysis', symbol, options?.exchange, options?.periods],
+    queryKey: [
+      'financial',
+      'analysis',
+      symbol,
+      options?.exchange,
+      options?.periods,
+      options?.period,
+      options?.scope,
+    ],
     queryFn: () => getFinancialAnalysis(symbol!, options),
     enabled: isEnabled,
     staleTime: 5 * 60 * 1000, // 5 minutes fresh

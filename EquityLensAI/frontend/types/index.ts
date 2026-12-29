@@ -30,6 +30,12 @@ export type {
   HealthScoreDimension,
   FinancialHealthScore,
   FinancialAnalysis,
+  FinancialAnalysisPeriod,
+  ValuationHistoryResponse,
+  ShareholdingResearchResponse,
+  CorporateActionsResearchResponse,
+  SegmentFinancialsResponse,
+  BenchmarkHistoryResponse,
   // Phase 7
   CompanyProfile,
   HistoricalPerformancePeriod,

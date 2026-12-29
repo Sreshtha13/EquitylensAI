@@ -5,12 +5,13 @@ import type { FinancialAnalysis, FinancialMetric } from '@/types';
 
 type FinancialMetricsGridProps = {
   analysis: FinancialAnalysis;
+  listingCurrency?: string | undefined;
 };
 
 type MetricCategory =
   'all' | 'profitability' | 'liquidity' | 'leverage' | 'cashFlow' | 'growth' | 'valuation';
 
-function formatMetricValue(m: FinancialMetric | null | undefined): string {
+function formatMetricValue(m: FinancialMetric | null | undefined, currency = 'INR'): string {
   if (!m || m.value === null || m.value === undefined) return 'N/A';
   switch (m.unit) {
     case 'percent':
@@ -18,22 +19,27 @@ function formatMetricValue(m: FinancialMetric | null | undefined): string {
     case 'ratio':
     case 'x':
       return `${m.value.toFixed(2)}${m.unit === 'x' ? 'x' : ''}`;
-    case 'currency':
-      if (Math.abs(m.value) >= 1e12) return `${(m.value / 1e12).toFixed(2)}T`;
-      if (Math.abs(m.value) >= 1e9) return `${(m.value / 1e9).toFixed(2)}B`;
-      if (Math.abs(m.value) >= 1e7) return `${(m.value / 1e7).toFixed(2)} Cr`;
-      if (Math.abs(m.value) >= 1e6) return `${(m.value / 1e6).toFixed(2)}M`;
-      return m.value.toLocaleString();
+    case 'currency': {
+      const prefix = currency === 'INR' ? '₹' : currency === 'USD' ? '$' : `${currency} `;
+      if (currency === 'INR') {
+        if (Math.abs(m.value) >= 1e7) return `${prefix}${(m.value / 1e7).toFixed(2)} Cr`;
+        return `${prefix}${m.value.toLocaleString()}`;
+      }
+      if (Math.abs(m.value) >= 1e12) return `${prefix}${(m.value / 1e12).toFixed(2)}T`;
+      if (Math.abs(m.value) >= 1e9) return `${prefix}${(m.value / 1e9).toFixed(2)}B`;
+      if (Math.abs(m.value) >= 1e6) return `${prefix}${(m.value / 1e6).toFixed(2)}M`;
+      return `${prefix}${m.value.toLocaleString()}`;
+    }
     default:
       return m.value.toFixed(2);
   }
 }
 
-export function FinancialMetricsGrid({ analysis }: FinancialMetricsGridProps) {
+export function FinancialMetricsGrid({ analysis, listingCurrency }: FinancialMetricsGridProps) {
   const [activeCategory, setActiveCategory] = useState<MetricCategory>('all');
   const [activeFormula, setActiveFormula] = useState<string | null>(null);
 
-  const { profitability, liquidity, leverage, cashFlow, growth, valuation } = analysis;
+  const { profitability, liquidity, leverage, cashFlow, growth, valuation, currency } = analysis;
 
   const categories = [
     {
@@ -175,7 +181,10 @@ export function FinancialMetricsGrid({ analysis }: FinancialMetricsGridProps) {
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {cat.metrics.map(({ label, m }) => {
-                const formatted = formatMetricValue(m);
+                const formatted = formatMetricValue(
+                  m,
+                  label === 'Market Capitalization' ? (listingCurrency ?? currency) : currency,
+                );
                 const isUnavailable = formatted === 'N/A';
                 const isSelected = activeFormula === label;
 

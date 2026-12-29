@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FinancialAnalysis } from '@/types';
 
 type StatementType = 'income' | 'balanceSheet' | 'cashFlow';
@@ -8,19 +8,17 @@ type PeriodType = 'annual' | 'quarterly';
 
 type FinancialStatementsTableProps = {
   analysis: FinancialAnalysis;
+  preferredPeriod?: 'annual' | 'quarterly' | 'ttm' | undefined;
 };
 
 function formatAmount(val: number | null | undefined, currency: string): string {
   if (val === null || val === undefined) return '—';
-  const prefix = currency === 'INR' ? '₹' : '$';
-
   if (currency === 'INR') {
-    // Format in Crores for INR
     const inCr = val / 10_000_000;
-    return `${prefix}${inCr.toLocaleString(undefined, { maximumFractionDigits: 2 })} Cr`;
+    return `₹${inCr.toLocaleString(undefined, { maximumFractionDigits: 2 })} Cr`;
   }
 
-  // Format in Millions/Billions for USD and others
+  const prefix = currency === 'USD' ? '$' : `${currency} `;
   if (Math.abs(val) >= 1e9) {
     return `${prefix}${(val / 1e9).toFixed(2)}B`;
   }
@@ -30,9 +28,22 @@ function formatAmount(val: number | null | undefined, currency: string): string 
   return `${prefix}${val.toLocaleString()}`;
 }
 
-export function FinancialStatementsTable({ analysis }: FinancialStatementsTableProps) {
+export function FinancialStatementsTable({
+  analysis,
+  preferredPeriod,
+}: FinancialStatementsTableProps) {
   const [statementType, setStatementType] = useState<StatementType>('income');
-  const [periodType, setPeriodType] = useState<PeriodType>('annual');
+  const [periodType, setPeriodType] = useState<PeriodType>(
+    preferredPeriod === 'quarterly' ? 'quarterly' : 'annual',
+  );
+
+  useEffect(() => {
+    if (preferredPeriod === 'quarterly' && analysis.quarterlyHistory.length > 0) {
+      setPeriodType('quarterly');
+    } else if (preferredPeriod === 'annual' || preferredPeriod === 'ttm') {
+      setPeriodType('annual');
+    }
+  }, [preferredPeriod, analysis.quarterlyHistory.length]);
 
   const { currency, ttm, annualHistory, quarterlyHistory, source } = analysis;
 
@@ -42,7 +53,7 @@ export function FinancialStatementsTable({ analysis }: FinancialStatementsTableP
       ? [{ label: 'TTM', period: ttm.periodEndDate, statements: ttm }]
       : []),
     ...(periodType === 'annual' ? annualHistory : quarterlyHistory).map((h) => ({
-      label: h.periodEndDate.slice(0, 4),
+      label: periodType === 'quarterly' ? h.periodEndDate.slice(0, 7) : h.periodEndDate.slice(0, 4),
       period: h.periodEndDate,
       statements: h,
     })),
@@ -229,7 +240,7 @@ export function FinancialStatementsTable({ analysis }: FinancialStatementsTableP
                       number | null | undefined;
                     const displayVal = row.isEps
                       ? rawVal !== null && rawVal !== undefined
-                        ? `${currency === 'INR' ? '₹' : '$'}${rawVal.toFixed(2)}`
+                        ? `${currency === 'INR' ? '₹' : currency === 'USD' ? '$' : `${currency} `}${rawVal.toFixed(2)}`
                         : '—'
                       : formatAmount(rawVal, currency);
 

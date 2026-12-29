@@ -7,6 +7,8 @@
 import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { financialService } from '../financial/index.js';
+import { valuationHistoryService } from '../financial/valuationHistoryService.js';
+import { segmentFinancialsService } from '../financial/segmentFinancialsService.js';
 import { sendSuccess } from '../utils/response.js';
 
 // ─── Request schemas ────────────────────────────────────────────────────────
@@ -25,6 +27,9 @@ const symbolParamSchema = z.object({
 const analysisQuerySchema = z.object({
   exchange: z.string().max(10).optional(),
   periods: z.coerce.number().int().min(1).max(8).optional(),
+  period: z.enum(['annual', 'quarterly', 'ttm']).optional(),
+  scope: z.enum(['consolidated', 'standalone']).optional(),
+  years: z.coerce.number().int().min(2).max(8).optional(),
 });
 
 // ─── Handlers ───────────────────────────────────────────────────────────────
@@ -41,12 +46,14 @@ export async function getFinancialAnalysis(
 ): Promise<void> {
   try {
     const { symbol } = symbolParamSchema.parse(req.params);
-    const { exchange, periods } = analysisQuerySchema.parse(req.query);
+    const { exchange, periods, period, scope } = analysisQuerySchema.parse(req.query);
 
     const analysis = await financialService.getFinancialAnalysis({
       symbol: symbol.toUpperCase().replace(/\.(NS|BO)$/i, ''),
       exchange: exchange?.toUpperCase(),
       annualPeriods: periods ?? 4,
+      period,
+      scope,
     });
 
     sendSuccess(res, analysis);
@@ -110,6 +117,45 @@ export async function getHealthScore(
  * GET /api/v1/financial/cache-stats
  * Returns financial cache statistics for monitoring.
  */
+export async function getValuationHistory(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { symbol } = symbolParamSchema.parse(req.params);
+    const { exchange, years } = analysisQuerySchema.parse(req.query);
+    const history = await valuationHistoryService.getHistory(
+      symbol.toUpperCase().replace(/\.(NS|BO)$/i, ''),
+      exchange?.toUpperCase(),
+      years ?? 5,
+    );
+    sendSuccess(res, history);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getSegmentFinancials(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { symbol } = symbolParamSchema.parse(req.params);
+    const { exchange } = analysisQuerySchema.parse(req.query);
+    sendSuccess(
+      res,
+      segmentFinancialsService.getSegments(
+        symbol.toUpperCase().replace(/\.(NS|BO)$/i, ''),
+        exchange?.toUpperCase(),
+      ),
+    );
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function getFinancialCacheStats(
   req: Request,
   res: Response,

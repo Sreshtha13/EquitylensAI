@@ -7,6 +7,7 @@ import type {
   MarketProvidersResponse,
   NormalizedQuote,
   SearchStocksResponse,
+  BenchmarkHistoryResponse,
 } from '@/types';
 
 export async function searchStocks(
@@ -63,4 +64,15 @@ export async function getMarketOverview(market: Market = 'nse'): Promise<MarketO
 
 export async function getMarketProviders(): Promise<MarketProvidersResponse> {
   return apiClient.get<MarketProvidersResponse>('/api/v1/market/providers');
+}
+
+export async function getBenchmarkHistory(
+  exchange: string,
+  from: string,
+  to: string,
+): Promise<BenchmarkHistoryResponse> {
+  const params = new URLSearchParams({ exchange, from, to });
+  return apiClient.get<BenchmarkHistoryResponse>(
+    `/api/v1/market/benchmark-history?${params.toString()}`,
+  );
 }

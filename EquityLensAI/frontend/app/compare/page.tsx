@@ -46,7 +46,7 @@ function CompareWorkbench() {
     ];
   });
 
-  const [period, setPeriod] = useState<SupportedPeriod>('annual');
+  const [period, setPeriod] = useState<SupportedPeriod | 'quarterly'>('annual');
   const [scope, setScope] = useState<'consolidated' | 'standalone'>('consolidated');
   const [historyInterval, setHistoryInterval] = useState<'1M' | '3M' | '6M' | '1Y' | '5Y'>('1Y');
 
@@ -198,6 +198,14 @@ function CompareWorkbench() {
             >
               TTM
             </button>
+            <button
+              onClick={() => setPeriod('quarterly')}
+              className={`rounded px-2.5 py-1 font-medium transition ${
+                period === 'quarterly' ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Quarterly
+            </button>
           </div>
 
           <div className="flex items-center rounded-lg bg-slate-900 border border-white/10 p-1 text-xs">
@@ -239,6 +247,25 @@ function CompareWorkbench() {
               <span>💾</span>
               <span>Save Set</span>
             </button>
+          )}
+
+          {comparisonResult?.companies[0] &&
+            (comparisonResult.companies[0].sector || comparisonResult.companies[0].industry) && (
+            <Link
+              href={`/screener?${[
+                comparisonResult.companies[0].sector
+                  ? `sector=${encodeURIComponent(comparisonResult.companies[0].sector)}`
+                  : null,
+                comparisonResult.companies[0].industry
+                  ? `industry=${encodeURIComponent(comparisonResult.companies[0].industry)}`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join('&')}`}
+              className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white"
+            >
+              Screen similar companies
+            </Link>
           )}
 
           {/* Link to Saved Comparisons Dashboard */}

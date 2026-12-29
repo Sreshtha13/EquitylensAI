@@ -31,7 +31,7 @@ export type ScreenerFilter = {
   id?: string;
   field: ScreenerField;
   operator: ScreenerOperator;
-  value: number;
+  value: number | string;
   upperValue?: number | null;
 };
 
@@ -65,11 +65,19 @@ export type ScreenerResult = {
     string,
     {
       value: number | null;
-      unit: 'percent' | 'ratio' | 'score';
+      textValue?: string | null;
+      unit: 'percent' | 'ratio' | 'score' | 'currency' | 'text';
       periodEndDate: string;
       formula?: string;
     }
   >;
+  explanation?: Array<{
+    field: string;
+    operator: string;
+    expected: number | string;
+    actual: number | string | null;
+    matched: boolean;
+  }>;
 };
 
 export type ScreenerExecutionResponse = {
@@ -235,7 +243,8 @@ export function exportScreenerResultsCsv(
       r.isStale ? 'YES' : 'NO',
     ];
     for (const mId of metricKeys) {
-      const val = r.metrics[mId]?.value;
+      const obs = r.metrics[mId];
+      const val = obs?.textValue ?? obs?.value;
       row.push(val !== null && val !== undefined ? String(val) : 'N/A');
     }
     return row.join(',');

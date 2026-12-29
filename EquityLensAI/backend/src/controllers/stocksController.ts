@@ -1,5 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { marketService } from '../market/marketService.js';
+import { shareholdingService } from '../modules/financial-data/services/shareholdingService.js';
+import { corporateActionService } from '../modules/financial-data/services/corporateActionService.js';
 import { ingestInstruments, getIngestionStatus } from '../market/instruments/ingestion.js';
 import { sendSuccess } from '../utils/response.js';
 import type { Market, AssetType, CandleInterval } from '../market/types.js';
@@ -93,6 +95,36 @@ export async function triggerIngestion(
 export function getIngestStatus(_req: Request, res: Response, _next: NextFunction): void {
   const status = getIngestionStatus();
   sendSuccess(res, status);
+}
+
+export async function getStockShareholding(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const symbol = req.params.symbol as string;
+    const exchange = req.query.exchange as string | undefined;
+    const data = await shareholdingService.getShareholdingBySymbol(symbol, exchange);
+    sendSuccess(res, data);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getStockCorporateActions(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const symbol = req.params.symbol as string;
+    const exchange = req.query.exchange as string | undefined;
+    const data = await corporateActionService.listForSymbol(symbol, exchange);
+    sendSuccess(res, data);
+  } catch (err) {
+    next(err);
+  }
 }
 
 export async function getStockProfile(

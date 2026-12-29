@@ -56,8 +56,9 @@ export class CacheManager {
     exchange: string,
     symbol: string,
     calculationVersion: string = CALCULATION_VERSION,
+    period: string = 'default',
   ): string {
-    return `financial:${exchange.toUpperCase()}:${symbol.toUpperCase()}:v${calculationVersion}`;
+    return `financial:${exchange.toUpperCase()}:${symbol.toUpperCase()}:v${calculationVersion}:${period}`;
   }
 
   static performanceKey(

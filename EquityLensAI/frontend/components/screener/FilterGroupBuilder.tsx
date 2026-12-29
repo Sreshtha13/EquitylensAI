@@ -71,8 +71,8 @@ export function FilterGroupBuilder({
     const newCondition: ScreenerCondition = {
       id: `cond_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       field: firstMetric.id,
-      operator: 'gt',
-      value: 15,
+      operator: firstMetric.unit === 'text' ? 'eq' : 'gt',
+      value: firstMetric.unit === 'text' ? '' : 15,
       upperValue: null,
     };
     onChange({
@@ -93,7 +93,7 @@ export function FilterGroupBuilder({
           id: `cond_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
           field: firstMetric.id,
           operator: 'gt',
-          value: 10,
+          value: firstMetric.unit === 'text' ? '' : 10,
           upperValue: null,
         },
       ],
@@ -205,12 +205,17 @@ export function FilterGroupBuilder({
             }
 
             const activeDef = metricMap.get(item.field);
+            const isText = activeDef?.unit === 'text';
             const unitLabel =
               activeDef?.unit === 'percent'
                 ? '%'
                 : activeDef?.unit === 'score'
                   ? '/100'
-                  : 'x';
+                  : activeDef?.unit === 'currency'
+                    ? ''
+                    : activeDef?.unit === 'text'
+                      ? ''
+                      : 'x';
 
             return (
               <div
@@ -221,12 +226,16 @@ export function FilterGroupBuilder({
                 <div className="min-w-[190px] flex-1">
                   <select
                     value={item.field}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const nextField = e.target.value as ScreenerCondition['field'];
+                      const nextDef = metricMap.get(nextField);
                       updateCondition(index, {
                         ...item,
-                        field: e.target.value as ScreenerCondition['field'],
-                      })
-                    }
+                        field: nextField,
+                        operator: nextDef?.unit === 'text' ? 'eq' : item.operator,
+                        value: nextDef?.unit === 'text' ? '' : typeof item.value === 'number' ? item.value : 15,
+                      });
+                    }}
                     className="w-full rounded-lg border border-white/10 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white focus:border-sky-500 focus:outline-none"
                   >
                     {categories.map((cat) => (
@@ -257,13 +266,13 @@ export function FilterGroupBuilder({
                         operator: e.target.value as ScreenerOperator,
                         upperValue:
                           e.target.value === 'between'
-                            ? (item.upperValue ?? item.value + 10)
+                            ? (item.upperValue ?? (typeof item.value === 'number' ? item.value + 10 : 10))
                             : null,
                       })
                     }
                     className="w-full rounded-lg border border-white/10 bg-slate-900 px-2.5 py-1.5 text-xs text-sky-300 font-medium focus:border-sky-500 focus:outline-none"
                   >
-                    {OPERATORS.map((op) => (
+                    {(isText ? OPERATORS.filter((op) => op.value === 'eq' || op.value === 'neq') : OPERATORS).map((op) => (
                       <option key={op.value} value={op.value}>
                         {op.label}
                       </option>
@@ -272,15 +281,19 @@ export function FilterGroupBuilder({
                 </div>
 
                 {/* Value Input */}
-                <div className="relative w-[110px]">
+                <div className="relative w-[140px]">
                   <input
-                    type="number"
+                    type={isText ? 'text' : 'number'}
                     step="any"
-                    value={Number.isFinite(item.value) ? item.value : ''}
+                    value={item.value}
                     onChange={(e) =>
                       updateCondition(index, {
                         ...item,
-                        value: e.target.value === '' ? 0 : Number(e.target.value),
+                        value: isText
+                          ? e.target.value
+                          : e.target.value === ''
+                            ? 0
+                            : Number(e.target.value),
                       })
                     }
                     className="w-full rounded-lg border border-white/10 bg-slate-900 px-2.5 py-1.5 pr-8 text-xs font-mono font-medium text-white focus:border-sky-500 focus:outline-none"

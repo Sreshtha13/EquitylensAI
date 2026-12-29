@@ -17,7 +17,7 @@ export class AiComparisonService {
 
   async analyzeComparison(
     targets: ComparisonCompanyTarget[],
-    period: SupportedPeriod = 'annual',
+    period: SupportedPeriod | 'quarterly' = 'annual',
   ): Promise<AiComparisonAnalysis> {
     const [comparison, benchmarks] = await Promise.all([
       comparisonService.compareCompanies({ symbols: targets, period }),

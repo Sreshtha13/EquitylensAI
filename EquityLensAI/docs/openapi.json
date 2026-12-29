@@ -455,6 +455,74 @@
         }
       }
     },
+    "/api/v1/stocks/{symbol}/shareholding": {
+      "get": {
+        "tags": [
+          "Instruments"
+        ],
+        "summary": "Shareholding filings for a listed symbol",
+        "description": "Returns structured shareholding only when a licensed feed is available. Otherwise returns related exchange filings or an unavailable payload. Percentages are never estimated.",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "RELIANCE"
+          },
+          {
+            "name": "exchange",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "NSE"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shareholding research payload without fabricated percentages"
+          }
+        }
+      }
+    },
+    "/api/v1/stocks/{symbol}/corporate-actions": {
+      "get": {
+        "tags": [
+          "Instruments"
+        ],
+        "summary": "Corporate action timeline for a listed symbol",
+        "description": "Returns structured corporate actions when available, otherwise dated exchange announcements for dividends, splits, bonuses, and rights.",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "RELIANCE"
+          },
+          {
+            "name": "exchange",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "NSE"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Corporate action timeline"
+          }
+        }
+      }
+    },
     "/api/v1/stocks/{symbol}/resolve": {
       "get": {
         "tags": [
@@ -709,6 +777,52 @@
         }
       }
     },
+    "/api/v1/market/benchmark-history": {
+      "get": {
+        "tags": [
+          "Market Intelligence"
+        ],
+        "summary": "Benchmark index history",
+        "description": "Returns daily closes for NIFTY 50 on NSE/BSE listings or S&P 500 for other supported exchanges.",
+        "parameters": [
+          {
+            "name": "exchange",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "NSE"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Benchmark candle history"
+          },
+          "502": {
+            "description": "Benchmark history provider failure"
+          }
+        }
+      }
+    },
     "/api/v1/market/overview": {
       "get": {
         "tags": [
@@ -925,10 +1039,7 @@
         "summary": "Shareholding pattern",
         "responses": {
           "200": {
-            "description": "Shareholding data"
-          },
-          "503": {
-            "description": "Provider unavailable"
+            "description": "Shareholding data without fabricated percentages"
           }
         }
       }
@@ -1903,6 +2014,84 @@
           },
           "502": {
             "description": "Financial provider upstream failure or no statements available"
+          }
+        }
+      }
+    },
+    "/api/v1/financial/{symbol}/valuation-history": {
+      "get": {
+        "tags": [
+          "Financial Intelligence"
+        ],
+        "summary": "Historical valuation multiples",
+        "description": "Computes P/E, P/B, and EV/EBITDA from annual statements and the closing price on or before each period end. Missing inputs stay null.",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "RELIANCE"
+          },
+          {
+            "name": "exchange",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "years",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 5
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Valuation history points"
+          },
+          "502": {
+            "description": "Statements unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/financial/{symbol}/segments": {
+      "get": {
+        "tags": [
+          "Financial Intelligence"
+        ],
+        "summary": "Business segment financials",
+        "description": "Returns segment revenue and profit only when a provider reports them. Current providers return an unavailable payload rather than estimated segments.",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "RELIANCE"
+          },
+          {
+            "name": "exchange",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Segment availability payload"
           }
         }
       }

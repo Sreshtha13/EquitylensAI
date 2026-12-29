@@ -15,12 +15,14 @@ export function ComparisonTable({ result, onRemoveCompany }: ComparisonTableProp
 
   const categories = [
     'All',
+    'Financials',
     'Valuation',
     'Profitability',
     'Growth',
     'Financial Strength',
     'Cash Flow',
     'Health',
+    'Shareholding',
   ];
 
   const filteredMetrics =
@@ -28,7 +30,7 @@ export function ComparisonTable({ result, onRemoveCompany }: ComparisonTableProp
       ? result.metricsRows
       : result.metricsRows.filter((m) => m.category.toLowerCase() === selectedCategory.toLowerCase());
 
-  const formatValue = (value: number | null | undefined, unit: string) => {
+  const formatValue = (value: number | null | undefined, unit: string, currency = 'INR') => {
     if (value === null || value === undefined) {
       return <span className="text-slate-500 font-mono">—</span>;
     }
@@ -57,9 +59,20 @@ export function ComparisonTable({ result, onRemoveCompany }: ComparisonTableProp
           </span>
         );
       case 'currency':
+        if (currency === 'USD') {
+          return (
+            <span className="font-mono text-slate-200">
+              {Math.abs(value) >= 1e9
+                ? `$${(value / 1e9).toFixed(2)}B`
+                : Math.abs(value) >= 1e6
+                  ? `$${(value / 1e6).toFixed(2)}M`
+                  : `$${value.toLocaleString()}`}
+            </span>
+          );
+        }
         return (
           <span className="font-mono text-slate-200">
-            {value >= 1e7 ? `₹${(value / 1e7).toFixed(2)} Cr` : `₹${value.toLocaleString()}`}
+            {Math.abs(value) >= 1e7 ? `₹${(value / 1e7).toFixed(2)} Cr` : `₹${value.toLocaleString()}`}
           </span>
         );
       default:
@@ -188,8 +201,14 @@ export function ComparisonTable({ result, onRemoveCompany }: ComparisonTableProp
               const validNums = rowValues.filter(
                 (v): v is number => typeof v === 'number' && !Number.isNaN(v),
               );
-              const maxVal = validNums.length > 1 ? Math.max(...validNums) : null;
-              const minVal = validNums.length > 1 ? Math.min(...validNums) : null;
+              const statementCurrencies = new Set(
+                result.companies.map((c) => (c.statementCurrency || c.currency).toUpperCase()),
+              );
+              const comparableCurrencyRow = m.unit !== 'currency' || statementCurrencies.size === 1;
+              const maxVal =
+                comparableCurrencyRow && validNums.length > 1 ? Math.max(...validNums) : null;
+              const minVal =
+                comparableCurrencyRow && validNums.length > 1 ? Math.min(...validNums) : null;
 
               return (
                 <tr key={m.metricId} className="hover:bg-white/[0.02] transition">
@@ -227,7 +246,7 @@ export function ComparisonTable({ result, onRemoveCompany }: ComparisonTableProp
                     return (
                       <td key={c.symbol} className="py-3 px-4">
                         <div className="flex items-center gap-1.5">
-                          {formatValue(val, m.unit)}
+                          {formatValue(val, m.unit, c.statementCurrency || c.currency)}
                           {isMax && (
                             <span
                               className="text-[9px] px-1 rounded bg-emerald-500/10 text-emerald-400 font-mono"

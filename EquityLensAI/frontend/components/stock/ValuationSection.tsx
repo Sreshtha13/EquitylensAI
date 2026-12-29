@@ -8,7 +8,10 @@ type ValuationSectionProps = {
   quote?: NormalizedQuote | undefined;
 };
 
-function formatValuationValue(m: FinancialMetric | null | undefined): {
+function formatValuationValue(
+  m: FinancialMetric | null | undefined,
+  listingCurrency = 'INR',
+): {
   text: string;
   isNegative: boolean;
 } {
@@ -20,16 +23,22 @@ function formatValuationValue(m: FinancialMetric | null | undefined): {
     case 'x':
     case 'ratio':
       return { text: `${m.value.toFixed(2)}x`, isNegative: isNeg };
-    case 'currency':
+    case 'currency': {
+      const prefix = listingCurrency === 'INR' ? '₹' : listingCurrency === 'USD' ? '$' : `${listingCurrency} `;
+      if (listingCurrency === 'INR') {
+        if (Math.abs(m.value) >= 1e7) {
+          return { text: `${prefix}${(m.value / 1e7).toFixed(2)} Cr`, isNegative: isNeg };
+        }
+        return { text: `${prefix}${m.value.toLocaleString()}`, isNegative: isNeg };
+      }
       if (Math.abs(m.value) >= 1e12)
-        return { text: `${(m.value / 1e12).toFixed(2)}T`, isNegative: isNeg };
+        return { text: `${prefix}${(m.value / 1e12).toFixed(2)}T`, isNegative: isNeg };
       if (Math.abs(m.value) >= 1e9)
-        return { text: `${(m.value / 1e9).toFixed(2)}B`, isNegative: isNeg };
-      if (Math.abs(m.value) >= 1e7)
-        return { text: `${(m.value / 1e7).toFixed(2)} Cr`, isNegative: isNeg };
+        return { text: `${prefix}${(m.value / 1e9).toFixed(2)}B`, isNegative: isNeg };
       if (Math.abs(m.value) >= 1e6)
-        return { text: `${(m.value / 1e6).toFixed(2)}M`, isNegative: isNeg };
-      return { text: m.value.toLocaleString(), isNegative: isNeg };
+        return { text: `${prefix}${(m.value / 1e6).toFixed(2)}M`, isNegative: isNeg };
+      return { text: `${prefix}${m.value.toLocaleString()}`, isNegative: isNeg };
+    }
     case 'percent':
       return { text: `${m.value.toFixed(2)}%`, isNegative: isNeg };
     default:
@@ -44,7 +53,14 @@ export function ValuationSection({ analysis, quote }: ValuationSectionProps) {
     notes?: string;
   } | null>(null);
 
-  const { valuation, currency, latestAnnual, ttm } = analysis;
+  const { valuation, currency, latestAnnual, ttm, quarterlyHistory } = analysis;
+  const listingCurrency = quote?.currency ?? currency;
+  const periodBase =
+    analysis.analysisPeriod === 'ttm' && ttm
+      ? `TTM (${ttm.periodEndDate})`
+      : analysis.analysisPeriod === 'quarterly' && quarterlyHistory[0]
+        ? `Quarterly (${quarterlyHistory[0].periodEndDate})`
+        : `Annual (${latestAnnual.periodEndDate})`;
 
   const valuationCards = [
     {
@@ -131,18 +147,22 @@ export function ValuationSection({ analysis, quote }: ValuationSectionProps) {
 
         <div className="text-right text-[11px] text-slate-500">
           <div>
-            Period Base:{' '}
-            {ttm ? `TTM (${ttm.periodEndDate})` : `Annual (${latestAnnual.periodEndDate})`}
+            Period Base: {periodBase}
           </div>
           {quote && typeof quote.price === 'number' && (
             <div>
-              Price Basis: {currency} {quote.price.toFixed(2)} (
+              Price Basis: {listingCurrency} {quote.price.toFixed(2)} (
               {new Date(quote.observedAt).toLocaleDateString()})
             </div>
           )}
           <div>
-            Currency: <span className="font-semibold text-slate-300">{currency}</span>
+            Statement currency: <span className="font-semibold text-slate-300">{currency}</span>
           </div>
+          {listingCurrency !== currency && (
+            <div>
+              Listing currency: <span className="font-semibold text-slate-300">{listingCurrency}</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -159,7 +179,10 @@ export function ValuationSection({ analysis, quote }: ValuationSectionProps) {
       {/* Valuation Cards Grid */}
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {valuationCards.map((card) => {
-          const { text, isNegative } = formatValuationValue(card.m);
+          const { text, isNegative } = formatValuationValue(
+            card.m,
+            card.key === 'marketCap' || card.key === 'enterpriseValue' ? listingCurrency : currency,
+          );
           return (
             <div
               key={card.key}
@@ -229,7 +252,7 @@ export function ValuationSection({ analysis, quote }: ValuationSectionProps) {
               <div>
                 <span className="text-slate-500">Calculated Value: </span>
                 <span className="font-mono font-bold text-white text-sm">
-                  {formatValuationValue(selectedMetric.metric).text}
+                  {formatValuationValue(selectedMetric.metric, listingCurrency).text}
                 </span>
               </div>
               <div>

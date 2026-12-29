@@ -131,6 +131,8 @@ v1Router.get('/', (_req, res) => {
         performance: '/api/v1/stocks/{symbol}/performance?exchange={exchange}',
         news: '/api/v1/stocks/{symbol}/news?exchange={exchange}',
         announcements: '/api/v1/stocks/{symbol}/announcements?exchange={exchange}',
+        shareholding: '/api/v1/stocks/{symbol}/shareholding?exchange={exchange}',
+        corporateActions: '/api/v1/stocks/{symbol}/corporate-actions?exchange={exchange}',
         resolve: '/api/v1/stocks/{symbol}/resolve?exchange={exchange}',
         history: '/api/v1/stocks/{symbol}/history?interval={interval}&from={from}&to={to}',
         ingest: '/api/v1/stocks/ingest',
@@ -139,11 +141,14 @@ v1Router.get('/', (_req, res) => {
       market: {
         overview: '/api/v1/market/overview?market={market}',
         providers: '/api/v1/market/providers',
+        benchmarkHistory: '/api/v1/market/benchmark-history?exchange={exchange}',
       },
       financial: {
         analysis: '/api/v1/financial/{symbol}/analysis?exchange={exchange}&periods={periods}',
         statements: '/api/v1/financial/{symbol}/statements',
         healthScore: '/api/v1/financial/{symbol}/health-score',
+        valuationHistory: '/api/v1/financial/{symbol}/valuation-history',
+        segments: '/api/v1/financial/{symbol}/segments',
         cacheStats: '/api/v1/financial/cache-stats',
       },
       compare: {

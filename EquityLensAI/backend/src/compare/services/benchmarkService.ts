@@ -10,7 +10,7 @@ import { AppError } from '../../utils/appError.js';
 export class BenchmarkService {
   async calculateBenchmarks(
     targets: ComparisonCompanyTarget[],
-    period: SupportedPeriod = 'annual',
+    period: SupportedPeriod | 'quarterly' = 'annual',
     metrics?: string[],
   ): Promise<PeerBenchmarkResponse> {
     if (!targets || targets.length < 2) {
@@ -29,6 +29,19 @@ export class BenchmarkService {
 
     const symbols = comparison.companies.map((c) => c.symbol);
     const warnings: string[] = [...comparison.warnings];
+    const statementCurrencies = [
+      ...new Set(
+        comparison.companies
+          .map((company) => (company.statementCurrency || company.currency || '').toUpperCase())
+          .filter(Boolean),
+      ),
+    ];
+    const mixedStatementCurrencies = statementCurrencies.length > 1;
+    if (mixedStatementCurrencies) {
+      warnings.push(
+        'Currency-denominated statement amounts are not ranked because the compared companies report in different currencies.',
+      );
+    }
 
     const benchmarks: BenchmarkMetricStat[] = comparison.metricsRows.map((row) => {
       // Collect valid non-null entries
@@ -37,6 +50,31 @@ export class BenchmarkService {
         if (val !== null && Number.isFinite(val)) {
           validEntries.push({ symbol: sym, value: val });
         }
+      }
+
+      if (row.unit === 'currency' && mixedStatementCurrencies) {
+        const ranks: BenchmarkMetricStat['ranks'] = {};
+        for (const s of symbols) {
+          const val = row.values[s];
+          ranks[s] = {
+            value: val !== null && val !== undefined && Number.isFinite(val) ? val : null,
+            rank: null,
+            percentile: null,
+            diffFromMedian: null,
+            diffFromMean: null,
+          };
+        }
+        return {
+          metricId: row.metricId,
+          label: row.label,
+          unit: row.unit,
+          sampleSize: 0,
+          mean: null,
+          median: null,
+          min: null,
+          max: null,
+          ranks,
+        };
       }
 
       const sampleSize = validEntries.length;

@@ -1,6 +1,8 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { useStockPerformance } from '@/hooks/useStocks';
+import { getStockHistory, getBenchmarkHistory } from '@/services/api/market';
 import type { HistoricalPerformancePeriod } from '@equitylensai/shared';
 
 type PerformanceSectionProps = {
@@ -10,6 +12,45 @@ type PerformanceSectionProps = {
 
 export function PerformanceSection({ symbol, exchange }: PerformanceSectionProps) {
   const { data: performance, isLoading, error, refetch } = useStockPerformance(symbol, exchange);
+  const [benchmarkReturn, setBenchmarkReturn] = useState<number | null>(null);
+  const [stockReturn, setStockReturn] = useState<number | null>(null);
+  const [benchmarkName, setBenchmarkName] = useState<string>('Benchmark');
+
+  useEffect(() => {
+    let cancelled = false;
+    const to = new Date();
+    const from = new Date(to.getTime() - 365 * 86400000);
+    Promise.all([
+      getStockHistory(symbol, {
+        exchange,
+        interval: 'ONE_DAY',
+        from: from.toISOString(),
+        to: to.toISOString(),
+      }),
+      getBenchmarkHistory(exchange, from.toISOString(), to.toISOString()),
+    ])
+      .then(([stockHistory, benchmark]) => {
+        if (cancelled) return;
+        const stockCloses = stockHistory.candles.map((c) => c.close).filter((v) => v > 0);
+        const benchCloses = benchmark.candles.map((c) => c.close).filter((v) => v > 0);
+        setBenchmarkName(benchmark.name);
+        if (stockCloses.length >= 2) {
+          setStockReturn(((stockCloses[stockCloses.length - 1]! - stockCloses[0]!) / stockCloses[0]!) * 100);
+        }
+        if (benchCloses.length >= 2) {
+          setBenchmarkReturn(((benchCloses[benchCloses.length - 1]! - benchCloses[0]!) / benchCloses[0]!) * 100);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setBenchmarkReturn(null);
+          setStockReturn(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [symbol, exchange]);
 
   const currencySymbol =
     exchange === 'NASDAQ' || exchange === 'NYSE' || exchange === 'US' ? '$' : '₹';
@@ -85,6 +126,31 @@ export function PerformanceSection({ symbol, exchange }: PerformanceSectionProps
             prices. Dividends and total shareholder return (TSR) are not assumed unless the series
             is explicitly marked as dividend-adjusted.
           </span>
+        </div>
+      </div>
+
+      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl border border-white/5 bg-slate-950/50 p-4">
+          <div className="text-[11px] uppercase tracking-wider text-slate-400">1Y stock return</div>
+          <div className="mt-1 text-lg font-bold text-white">
+            {stockReturn === null ? '—' : `${stockReturn >= 0 ? '+' : ''}${stockReturn.toFixed(2)}%`}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-white/5 bg-slate-950/50 p-4">
+          <div className="text-[11px] uppercase tracking-wider text-slate-400">{benchmarkName} 1Y</div>
+          <div className="mt-1 text-lg font-bold text-white">
+            {benchmarkReturn === null
+              ? '—'
+              : `${benchmarkReturn >= 0 ? '+' : ''}${benchmarkReturn.toFixed(2)}%`}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-white/5 bg-slate-950/50 p-4">
+          <div className="text-[11px] uppercase tracking-wider text-slate-400">Relative vs benchmark</div>
+          <div className="mt-1 text-lg font-bold text-white">
+            {stockReturn === null || benchmarkReturn === null
+              ? '—'
+              : `${stockReturn - benchmarkReturn >= 0 ? '+' : ''}${(stockReturn - benchmarkReturn).toFixed(2)}%`}
+          </div>
         </div>
       </div>
 

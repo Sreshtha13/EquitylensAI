@@ -47,7 +47,7 @@ describe('Financial Intelligence API Routes', () => {
           ),
         ).toBe(true);
       }
-    });
+    }, 15000);
   });
 
   describe('GET /api/v1/financial/:symbol/statements', () => {

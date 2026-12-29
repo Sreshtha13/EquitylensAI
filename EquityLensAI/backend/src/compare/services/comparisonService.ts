@@ -11,15 +11,85 @@ import { financialService } from '../../financial/financialService.js';
 import { AppError } from '../../utils/appError.js';
 import { logger } from '../../utils/logger.js';
 
+function statementBase(analysis: FinancialAnalysis) {
+  if (analysis.analysisPeriod === 'quarterly') {
+    return analysis.quarterlyHistory[0] ?? analysis.latestAnnual;
+  }
+  if (analysis.analysisPeriod === 'annual') {
+    return analysis.latestAnnual;
+  }
+  return analysis.ttm ?? analysis.latestAnnual;
+}
+
 export const COMPARISON_METRIC_DEFINITIONS: Array<{
   id: string;
   label: string;
-  category: 'Valuation' | 'Profitability' | 'Growth' | 'Financial Strength' | 'Cash Flow' | 'Health';
+  category:
+    | 'Financials'
+    | 'Valuation'
+    | 'Profitability'
+    | 'Growth'
+    | 'Financial Strength'
+    | 'Cash Flow'
+    | 'Health'
+    | 'Shareholding';
   unit: 'percent' | 'ratio' | 'score' | 'currency' | 'number';
   description: string;
   extract: (analysis: FinancialAnalysis) => number | null;
 }> = [
   // Valuation
+  {
+    id: 'total_revenue',
+    label: 'Total Revenue',
+    category: 'Financials',
+    unit: 'currency',
+    description: 'Reported total revenue for the selected compatible period.',
+    extract: (a) => statementBase(a).income.totalRevenue ?? null,
+  },
+  {
+    id: 'ebitda',
+    label: 'EBITDA',
+    category: 'Financials',
+    unit: 'currency',
+    description: 'Reported EBITDA for the selected compatible period.',
+    extract: (a) => statementBase(a).income.ebitda ?? null,
+  },
+  {
+    id: 'net_income',
+    label: 'Net Income',
+    category: 'Financials',
+    unit: 'currency',
+    description: 'Reported net income for the selected compatible period.',
+    extract: (a) => statementBase(a).income.netIncome ?? null,
+  },
+  {
+    id: 'total_debt',
+    label: 'Total Debt',
+    category: 'Financials',
+    unit: 'currency',
+    description: 'Short-term plus long-term debt from the selected balance sheet.',
+    extract: (a) => {
+      const bs = statementBase(a).balanceSheet;
+      if (bs.shortTermDebt === null && bs.longTermDebt === null) return null;
+      return (bs.shortTermDebt ?? 0) + (bs.longTermDebt ?? 0);
+    },
+  },
+  {
+    id: 'cash',
+    label: 'Cash',
+    category: 'Financials',
+    unit: 'currency',
+    description: 'Cash and short-term equivalents from the selected balance sheet.',
+    extract: (a) => statementBase(a).balanceSheet.cash ?? null,
+  },
+  {
+    id: 'free_cash_flow',
+    label: 'Free Cash Flow',
+    category: 'Financials',
+    unit: 'currency',
+    description: 'Reported free cash flow for the selected compatible period.',
+    extract: (a) => statementBase(a).cashFlow.freeCashFlow ?? null,
+  },
   {
     id: 'pe_ratio',
     label: 'P/E Ratio',
@@ -58,7 +128,19 @@ export const COMPARISON_METRIC_DEFINITIONS: Array<{
     category: 'Valuation',
     unit: 'percent',
     description: 'Annual dividend payments divided by current stock price.',
-    extract: () => null,
+    extract: (a) => {
+      const dividendsPaid = statementBase(a).cashFlow.dividendsPaid;
+      const shares =
+        statementBase(a).income.dilutedSharesOutstanding ??
+        statementBase(a).income.basicSharesOutstanding;
+      const marketCap = a.valuation?.marketCap?.value ?? null;
+      if (dividendsPaid === null || shares === null || shares === 0 || marketCap === null || marketCap === 0) {
+        return null;
+      }
+      const price = marketCap / shares;
+      if (price === 0) return null;
+      return (Math.abs(dividendsPaid) / shares / price) * 100;
+    },
   },
 
   // Profitability
@@ -190,6 +272,30 @@ export const COMPARISON_METRIC_DEFINITIONS: Array<{
     description: 'Deterministic fundamental score from 0 to 100 based on profitability, leverage, liquidity, cash flow, and growth.',
     extract: (a) => a.healthScore?.overallScore ?? null,
   },
+  {
+    id: 'promoter_holding',
+    label: 'Promoter Holding',
+    category: 'Shareholding',
+    unit: 'percent',
+    description: 'Promoter ownership percentage. Unavailable without a licensed shareholding feed.',
+    extract: () => null,
+  },
+  {
+    id: 'fii_holding',
+    label: 'FII Holding',
+    category: 'Shareholding',
+    unit: 'percent',
+    description: 'Foreign institutional ownership percentage. Unavailable without a licensed shareholding feed.',
+    extract: () => null,
+  },
+  {
+    id: 'dii_holding',
+    label: 'DII Holding',
+    category: 'Shareholding',
+    unit: 'percent',
+    description: 'Domestic institutional ownership percentage. Unavailable without a licensed shareholding feed.',
+    extract: () => null,
+  },
 ];
 
 export class ComparisonService {
@@ -230,9 +336,12 @@ export class ComparisonService {
       );
     }
 
-    const period: SupportedPeriod = request.period || 'annual';
+    const period: SupportedPeriod | 'quarterly' = request.period || 'annual';
     const scope: 'consolidated' | 'standalone' = request.scope || 'consolidated';
     const warnings: string[] = [];
+    warnings.push(
+      `Requested ${scope} scope cannot be verified from the current financial provider; ratios use provider-reported statements.`,
+    );
 
     // Concurrently fetch profiles, quotes, and financial analyses
     const fetchPromises = uniqueTargets.map(async (target) => {
@@ -255,6 +364,8 @@ export class ComparisonService {
               symbol: target.symbol,
               exchange: target.exchange,
               annualPeriods: 4,
+              period: period === 'quarterly' ? 'quarterly' : period,
+              scope,
             },
             quote?.price ?? null,
           );
@@ -276,6 +387,7 @@ export class ComparisonService {
           exchange: target.exchange,
           name: profile?.name || quote?.name || target.symbol,
           currency: quote?.currency || 'INR',
+          statementCurrency: analysis?.currency ?? null,
           marketCap,
           price: quote?.price ?? null,
           quoteObservedAt: quote?.observedAt ?? null,
@@ -309,6 +421,46 @@ export class ComparisonService {
     }
 
     const companies = validResults.map((r) => r.summary);
+    const listingCurrencies = [...new Set(companies.map((c) => c.currency))];
+    if (listingCurrencies.length > 1) {
+      warnings.push(
+        `Companies trade in mixed listing currencies (${listingCurrencies.join(', ')}). Currency amounts are not converted.`,
+      );
+    }
+    const statementCurrencies = [
+      ...new Set(
+        companies
+          .map((c) => c.statementCurrency)
+          .filter((value): value is string => Boolean(value)),
+      ),
+    ];
+    if (statementCurrencies.length > 1) {
+      warnings.push(
+        `Financial statements use mixed currencies (${statementCurrencies.join(', ')}). Statement amounts are not converted.`,
+      );
+    }
+    for (const company of companies) {
+      if (
+        company.statementCurrency &&
+        company.currency &&
+        company.statementCurrency.toUpperCase() !== company.currency.toUpperCase()
+      ) {
+        warnings.push(
+          `${company.symbol} statements are reported in ${company.statementCurrency} while the listing trades in ${company.currency}.`,
+        );
+      }
+    }
+    const periodEnds = validResults
+      .map((r) => (r.analysis ? statementBase(r.analysis).periodEndDate : null))
+      .filter((value): value is string => Boolean(value));
+    if (new Set(periodEnds).size > 1) {
+      warnings.push(
+        `Reporting period end dates differ across companies (${periodEnds.join(', ')}). Compare figures with that mismatch in mind.`,
+      );
+    }
+    warnings.push(
+      'Shareholding percentages are unavailable without a licensed feed and are shown as missing rather than estimated.',
+    );
 
     // Build metric rows
     const activeDefs = request.metrics && request.metrics.length > 0

@@ -22,6 +22,7 @@ interface ScreenerResultsTableProps {
   onSortChange?: (field: string, direction: 'asc' | 'desc') => void;
   currentSort?: { field: string; direction: 'asc' | 'desc' } | null;
   favorites: Array<{ symbol: string; exchange: string }>;
+  selectedColumns?: string[];
 }
 
 export function ScreenerResultsTable({
@@ -32,6 +33,7 @@ export function ScreenerResultsTable({
   onSortChange,
   currentSort,
   favorites,
+  selectedColumns,
 }: ScreenerResultsTableProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -87,9 +89,10 @@ export function ScreenerResultsTable({
   }
 
   // Derive unique metric IDs evaluated in results
-  const evaluatedMetricIds = Array.from(
-    new Set(execution.results.flatMap((r) => Object.keys(r.metrics))),
-  );
+  const evaluatedMetricIds =
+    selectedColumns && selectedColumns.length > 0
+      ? selectedColumns
+      : Array.from(new Set(execution.results.flatMap((r) => Object.keys(r.metrics))));
 
   return (
     <section className="rounded-3xl border border-white/10 bg-slate-950/80 p-5 shadow-2xl sm:p-7 space-y-6">
@@ -250,6 +253,17 @@ export function ScreenerResultsTable({
                           <div className="flex items-center gap-1.5 text-xs text-slate-400">
                             <span className="font-mono text-slate-300">{result.symbol}</span>
                           </div>
+                          {result.explanation && result.explanation.length > 0 && (
+                            <p className="mt-1 max-w-xs text-[10px] leading-relaxed text-slate-500">
+                              Matched:{' '}
+                              {result.explanation
+                                .map(
+                                  (item) =>
+                                    `${item.field} ${item.operator} ${item.expected} (actual ${item.actual ?? 'n/a'})`,
+                                )
+                                .join('; ')}
+                            </p>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -272,7 +286,10 @@ export function ScreenerResultsTable({
                       let display = '—';
                       let colorClass = 'text-slate-400';
 
-                      if (obs && obs.value !== null && obs.value !== undefined) {
+                      if (obs?.textValue) {
+                        colorClass = 'text-white font-medium';
+                        display = obs.textValue;
+                      } else if (obs && obs.value !== null && obs.value !== undefined) {
                         colorClass = 'text-white font-medium';
                         if (obs.unit === 'percent') {
                           display = `${obs.value.toFixed(2)}%`;

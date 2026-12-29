@@ -24,6 +24,7 @@ import { CacheManager } from '../market/cache/cacheManager.js';
 import { AppError } from '../utils/appError.js';
 import { logger } from '../utils/logger.js';
 import { marketService } from '../market/marketService.js';
+import { normalizeRawFinancialData } from '../modules/financial-data/normalization/financial-normalizer.js';
 
 /** Cache with 4-hour fresh TTL, 24-hour stale window */
 const financialCache = new MemoryCache({
@@ -45,6 +46,8 @@ class FinancialService {
     const cacheKey = CacheManager.financialKey(
       request.exchange ?? 'default',
       request.symbol,
+      undefined,
+      request.period ?? 'default',
     );
 
     const cached = financialCache.get<FinancialAnalysis>(cacheKey);
@@ -61,7 +64,7 @@ class FinancialService {
     const fetchPromise = (async () => {
       let raw: RawFinancialData;
       try {
-        raw = await yahooFinancialProvider.getFinancialData(request);
+        raw = normalizeRawFinancialData(await yahooFinancialProvider.getFinancialData(request));
       } catch (err) {
         // If stale cache exists, serve it with flag
         if (cached) {
@@ -71,21 +74,33 @@ class FinancialService {
         throw err;
       }
 
-    // ── Resolve live price ───────────────────────────────────────────────────
+    // ── Resolve live price, listing currency, and profile shares ─────────────
     let price: number | null = livePrice ?? null;
-    if (price === null) {
-      try {
-        const quote = await marketService.getQuote({
-          symbol: request.symbol,
-          exchange: request.exchange,
-        });
-        price = quote.price;
-      } catch {
-        logger.debug(
-          { symbol: request.symbol },
-          'Could not fetch live price for valuation; will use null',
-        );
+    let listingCurrency: string | null = null;
+    let profileShares: number | null = null;
+    const [quoteResult, profileResult] = await Promise.allSettled([
+      marketService.getQuote({
+        symbol: request.symbol,
+        exchange: request.exchange,
+      }),
+      marketService.getCompanyProfile({
+        symbol: request.symbol,
+        exchange: request.exchange,
+      }),
+    ]);
+    if (quoteResult.status === 'fulfilled') {
+      listingCurrency = quoteResult.value.currency ?? null;
+      if (price === null) {
+        price = quoteResult.value.price;
       }
+    } else {
+      logger.debug(
+        { symbol: request.symbol },
+        'Could not fetch live price for valuation; will use null',
+      );
+    }
+    if (profileResult.status === 'fulfilled') {
+      profileShares = profileResult.value.sharesOutstanding;
     }
 
     // ── Assemble statements ─────────────────────────────────────────────────
@@ -117,8 +132,8 @@ class FinancialService {
           }
         : null;
 
-    // Use TTM statements for ratio calculation if available, else latest annual
-    const baseStatements = ttm ?? latestAnnual;
+    const selected = this.selectAnalysisBase(request.period, ttm, latestAnnual, quarterlyHistory);
+    const baseStatements = selected.statements;
     const baseIncome = baseStatements.income;
     const baseBalance = baseStatements.balanceSheet;
     const baseCashFlow = baseStatements.cashFlow;
@@ -128,22 +143,39 @@ class FinancialService {
     const liquidity = calcLiquidity(baseBalance, baseCashFlow);
     const leverage = calcLeverage(baseBalance, baseIncome);
 
-    // Shares outstanding from base income or latest annual statement
+    // Shares outstanding from base income, latest annual statement, or company profile
     const shares =
       baseIncome.dilutedSharesOutstanding ??
       baseIncome.basicSharesOutstanding ??
       latestAnnual.income.dilutedSharesOutstanding ??
-      latestAnnual.income.basicSharesOutstanding;
+      latestAnnual.income.basicSharesOutstanding ??
+      profileShares;
+    const currenciesAlign =
+      listingCurrency === null || listingCurrency.toUpperCase() === raw.currency.toUpperCase();
     const marketCapValue = price !== null && shares !== null ? price * shares : null;
 
     const cashFlow = calcCashFlow(
       baseCashFlow,
       baseIncome,
-      marketCapValue,
+      currenciesAlign ? marketCapValue : null,
       baseIncome.periodEndDate,
     );
-    const growth = calcGrowth(latestAnnual, annualHistory[1], annualHistory);
-    const valuation = calcValuation(baseIncome, baseBalance, baseCashFlow, price, shares);
+    const growth =
+      selected.period === 'quarterly'
+        ? calcGrowth(baseStatements, quarterlyHistory[4] ?? quarterlyHistory[1], quarterlyHistory)
+        : calcGrowth(latestAnnual, annualHistory[1], annualHistory);
+    const valuation = currenciesAlign
+      ? calcValuation(baseIncome, baseBalance, baseCashFlow, price, shares)
+      : {
+          ...calcValuation(baseIncome, baseBalance, baseCashFlow, null, shares),
+          marketCap: {
+            value: marketCapValue,
+            formula: 'Price × SharesOutstanding',
+            unit: 'currency' as const,
+            periodEndDate: baseIncome.periodEndDate,
+            isBlended: undefined,
+          },
+        };
 
     const healthScore = calcHealthScore(
       request.symbol,
@@ -155,6 +187,7 @@ class FinancialService {
       baseIncome.periodEndDate,
     );
 
+    const isStale = this.isRetrievedAtStale(raw.retrievedAt);
     const analysis: FinancialAnalysis = {
       symbol: request.symbol,
       name: raw.name,
@@ -172,7 +205,19 @@ class FinancialService {
       healthScore,
       source: raw.source,
       retrievedAt: raw.retrievedAt,
-      isStale: false,
+      isStale,
+      analysisPeriod: selected.period,
+      statementScope: 'unverified',
+      scopeNote: [
+        request.scope
+          ? `Requested ${request.scope} scope cannot be verified from the current financial provider.`
+          : 'The current financial provider does not identify consolidated versus standalone statements.',
+        listingCurrency && listingCurrency.toUpperCase() !== raw.currency.toUpperCase()
+          ? `Statement currency is ${raw.currency} while the listing trades in ${listingCurrency}. Price-based valuation multiples are omitted rather than mixed across currencies.`
+          : null,
+      ]
+        .filter((note): note is string => Boolean(note))
+        .join(' '),
     };
 
     financialCache.set(cacheKey, analysis);
@@ -197,7 +242,7 @@ class FinancialService {
     const cached = financialCache.get<RawFinancialData>(cacheKey);
     if (cached && !cached.isStale) return cached.value;
 
-    const raw = await yahooFinancialProvider.getFinancialData(request);
+    const raw = normalizeRawFinancialData(await yahooFinancialProvider.getFinancialData(request));
     financialCache.set(cacheKey, raw);
     return raw;
   }
@@ -240,11 +285,38 @@ class FinancialService {
           ),
         source: raw.source,
         retrievedAt: raw.retrievedAt,
-        isStale: false,
+        isStale: this.isRetrievedAtStale(raw.retrievedAt),
       });
     }
 
     return result;
+  }
+
+  private selectAnalysisBase(
+    requested: FinancialDataRequest['period'],
+    ttm: FinancialStatements | null,
+    latestAnnual: FinancialStatements,
+    quarterlyHistory: FinancialStatements[],
+  ): { statements: FinancialStatements; period: 'annual' | 'quarterly' | 'ttm' } {
+    if (requested === 'annual') {
+      return { statements: latestAnnual, period: 'annual' };
+    }
+    if (requested === 'ttm') {
+      return ttm ? { statements: ttm, period: 'ttm' } : { statements: latestAnnual, period: 'annual' };
+    }
+    if (requested === 'quarterly') {
+      const latestQuarter = quarterlyHistory[0];
+      return latestQuarter
+        ? { statements: latestQuarter, period: 'quarterly' }
+        : { statements: latestAnnual, period: 'annual' };
+    }
+    return ttm ? { statements: ttm, period: 'ttm' } : { statements: latestAnnual, period: 'annual' };
+  }
+
+  private isRetrievedAtStale(retrievedAt: string): boolean {
+    const ts = Date.parse(retrievedAt);
+    if (!Number.isFinite(ts)) return true;
+    return Date.now() - ts > 24 * 3600 * 1000;
   }
 
   private emptyCashFlow(

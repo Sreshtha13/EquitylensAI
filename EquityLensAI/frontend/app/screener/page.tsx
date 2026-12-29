@@ -86,6 +86,7 @@ function ScreenerContent() {
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
   const [isTemplatesModalOpen, setIsTemplatesModalOpen] = useState(false);
   const [loadedSavedStrategyName, setLoadedSavedStrategyName] = useState<string | null>(null);
+  const [selectedColumns, setSelectedColumns] = useState<string[]>([]);
 
   // Favorites
   const { data: favorites = [] } = useQuery({
@@ -109,6 +110,22 @@ function ScreenerContent() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    const sector = searchParams.get('sector');
+    const industry = searchParams.get('industry');
+    if (!sector && !industry) return;
+    const conditions = [];
+    if (sector) {
+      conditions.push({ field: 'sector' as const, operator: 'eq' as const, value: sector });
+    }
+    if (industry) {
+      conditions.push({ field: 'industry' as const, operator: 'eq' as const, value: industry });
+    }
+    if (conditions.length > 0) {
+      setRootGroup({ logic: 'AND', conditions });
+    }
+  }, [searchParams]);
+
   // Load saved screen if savedId in query param
   useEffect(() => {
     if (!savedIdParam) return;
@@ -122,6 +139,7 @@ function ScreenerContent() {
         setExchange(validEx);
         setPeriod(def.period);
         setRootGroup(def.rootGroup);
+        setSelectedColumns(def.selectedColumns ?? []);
         setLoadedSavedStrategyName(saved.name);
         if (def.sort && def.sort.field) {
           setCurrentSort({
@@ -210,6 +228,7 @@ function ScreenerContent() {
         field: sortOverride?.field ?? null,
         direction: sortOverride?.direction ?? 'desc',
       },
+      selectedColumns,
     };
 
     try {
@@ -230,6 +249,7 @@ function ScreenerContent() {
     const def = template.definition;
     setRootGroup(def.rootGroup);
     setPeriod(def.period);
+    setSelectedColumns(def.selectedColumns ?? []);
     if (def.exchange === 'NSE' || def.exchange === 'BSE') {
       setExchange(def.exchange);
     } else {
@@ -255,6 +275,7 @@ function ScreenerContent() {
     setInterpretation(null);
     setNlQuery('');
     setLoadedSavedStrategyName(null);
+    setSelectedColumns([]);
     setPageError(null);
   }
 
@@ -457,6 +478,37 @@ function ScreenerContent() {
         </div>
       )}
 
+      {metricsCatalog.length > 0 && (
+        <section className="rounded-3xl border border-white/10 bg-slate-950/70 p-4">
+          <div className="text-xs font-semibold text-slate-300">Result columns</div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {metricsCatalog.map((metric) => {
+              const active = selectedColumns.length === 0 || selectedColumns.includes(metric.id);
+              return (
+                <button
+                  key={metric.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedColumns((current) => {
+                      const base = current.length === 0 ? metricsCatalog.map((m) => m.id) : current;
+                      const next = base.includes(metric.id)
+                        ? base.filter((id) => id !== metric.id)
+                        : [...base, metric.id];
+                      return next.length === 0 ? current : next;
+                    });
+                  }}
+                  className={`rounded-lg px-2 py-1 text-[11px] ${
+                    active ? 'bg-sky-500/20 text-sky-200' : 'bg-slate-900 text-slate-500'
+                  }`}
+                >
+                  {metric.label}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Advanced Filter Builder */}
       <FilterGroupBuilder
         group={rootGroup}
@@ -524,6 +576,7 @@ function ScreenerContent() {
           onSortChange={handleSortChange}
           currentSort={currentSort}
           favorites={favorites}
+          selectedColumns={selectedColumns}
         />
       )}
 
@@ -540,6 +593,7 @@ function ScreenerContent() {
             field: currentSort?.field ?? null,
             direction: currentSort?.direction ?? 'desc',
           },
+          selectedColumns,
         }}
         metrics={metricsCatalog}
         onSuccess={() => {

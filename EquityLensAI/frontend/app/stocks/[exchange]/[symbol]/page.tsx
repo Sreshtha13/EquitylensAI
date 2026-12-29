@@ -20,32 +20,35 @@ import { AiResearchPanel } from '@/components/research/AiResearchPanel';
 import { StockNewsSection } from '@/components/stock/StockNewsSection';
 import { StockAnnouncementsSection } from '@/components/stock/StockAnnouncementsSection';
 import { InstrumentSearch } from '@/components/market/InstrumentSearch';
+import { FinancialTrendChart } from '@/components/financial/FinancialTrendChart';
+import { ValuationHistoryChart } from '@/components/stock/ValuationHistoryChart';
+import { ShareholdingSection } from '@/components/stock/ShareholdingSection';
+import { CorporateActionsTimeline } from '@/components/stock/CorporateActionsTimeline';
+import { SegmentSection } from '@/components/stock/SegmentSection';
+import { SourcePeriodChip } from '@/components/common/SourcePeriodChip';
+import { MissingDataMessage } from '@/components/common/MissingDataMessage';
 import type { InstrumentSummary, Market } from '@/types';
 
 type TabKey =
   | 'overview'
-  | 'chart'
-  | 'profile'
   | 'financials'
-  | 'ratios'
+  | 'fundamentals'
   | 'valuation'
-  | 'health'
+  | 'shareholding'
   | 'performance'
+  | 'actions'
   | 'news'
-  | 'announcements'
   | 'ai';
 
 const TABS: Array<{ key: TabKey; label: string; badge?: string }> = [
   { key: 'overview', label: 'Overview' },
-  { key: 'chart', label: 'Price Chart' },
-  { key: 'profile', label: 'Company Profile' },
-  { key: 'financials', label: 'Financial Statements' },
-  { key: 'ratios', label: 'Financial Ratios' },
+  { key: 'financials', label: 'Financials' },
+  { key: 'fundamentals', label: 'Fundamentals' },
   { key: 'valuation', label: 'Valuation' },
-  { key: 'health', label: 'Financial Health' },
-  { key: 'performance', label: 'Historical Performance' },
-  { key: 'news', label: 'News & Media' },
-  { key: 'announcements', label: 'Exchange Filings', badge: 'Official' },
+  { key: 'shareholding', label: 'Shareholding' },
+  { key: 'performance', label: 'Performance' },
+  { key: 'actions', label: 'Corporate Actions' },
+  { key: 'news', label: 'News & Events' },
   { key: 'ai', label: 'AI Research', badge: 'Gemini' },
 ];
 
@@ -63,6 +66,7 @@ export default function StockDetailPage({
     .trim();
 
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
+  const [analysisPeriod, setAnalysisPeriod] = useState<'annual' | 'quarterly' | 'ttm'>('annual');
 
   // 1. Resolve Instrument Master
   const { isLoading: isResolving, isError: isResolveError } = useStockResolution(
@@ -141,6 +145,7 @@ export default function StockDetailPage({
   } = useFinancialAnalysis(cleanSymbol, {
     exchange: cleanExchange,
     periods: 4,
+    period: analysisPeriod,
     enabled: !isResolveError,
   });
 
@@ -243,11 +248,44 @@ export default function StockDetailPage({
         exchange={cleanExchange}
         profile={profile}
         quote={quote}
+        marketCap={
+          financialAnalysis?.valuation.marketCap.value ??
+          (profile?.sharesOutstanding != null && quote?.price != null
+            ? profile.sharesOutstanding * quote.price
+            : null)
+        }
+        currency={quote?.currency ?? profile?.currency}
         isLoadingQuote={isLoadingQuote}
         isRefetchingQuote={isRefetchingQuote}
         quoteError={quoteError as Error | null}
         onRefreshQuote={refetchQuote}
       />
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SourcePeriodChip
+          source={financialAnalysis?.source}
+          period={financialAnalysis?.analysisPeriod ?? analysisPeriod}
+          retrievedAt={financialAnalysis?.retrievedAt}
+          stale={financialAnalysis?.isStale}
+        />
+        <div className="flex rounded-xl border border-white/10 bg-slate-900 p-1 text-xs">
+          {(['annual', 'quarterly', 'ttm'] as const).map((period) => (
+            <button
+              key={period}
+              type="button"
+              onClick={() => setAnalysisPeriod(period)}
+              className={`rounded-lg px-3 py-1.5 font-semibold capitalize ${
+                analysisPeriod === period ? 'bg-sky-500 text-white' : 'text-slate-400'
+              }`}
+            >
+              {period}
+            </button>
+          ))}
+        </div>
+      </div>
+      {financialAnalysis?.scopeNote && (
+        <p className="text-[11px] text-amber-300/80">{financialAnalysis.scopeNote}</p>
+      )}
 
       {/* 2. Navigation Tab Bar */}
       <div className="overflow-x-auto pb-1 scrollbar-none">
@@ -308,25 +346,8 @@ export default function StockDetailPage({
             {financialAnalysis && <ValuationSection analysis={financialAnalysis} quote={quote} />}
 
             {/* Quick Performance Highlights */}
+            <SegmentSection symbol={cleanSymbol} exchange={cleanExchange} />
             <PerformanceSection symbol={cleanSymbol} exchange={cleanExchange} />
-          </div>
-        )}
-
-        {/* TAB: CHART */}
-        {activeTab === 'chart' && (
-          <div className="flex flex-col gap-6">
-            <StockChart symbol={cleanSymbol} exchange={cleanExchange} />
-          </div>
-        )}
-
-        {/* TAB: PROFILE */}
-        {activeTab === 'profile' && (
-          <div className="flex flex-col gap-6">
-            <CompanyOverviewSection
-              profile={profile}
-              isLoading={isLoadingProfile}
-              error={profileError as Error | null}
-            />
           </div>
         )}
 
@@ -337,11 +358,13 @@ export default function StockDetailPage({
               <div className="h-96 w-full animate-pulse rounded-3xl border border-white/10 bg-slate-900/60" />
             ) : financialsError || !financialAnalysis ? (
               <div className="rounded-3xl border border-rose-500/20 bg-rose-500/10 p-8 text-rose-300">
-                <h4 className="text-base font-bold">Financial Statements Unavailable</h4>
-                <p className="mt-2 text-xs text-rose-300/80 leading-relaxed">
-                  {financialsError?.message ||
-                    `Audited financial statement filings could not be retrieved for ${cleanSymbol}. Ensure the company files annual reports on supported exchanges.`}
-                </p>
+                <MissingDataMessage
+                  title="Financial statements unavailable"
+                  detail={
+                    financialsError?.message ||
+                    `Audited financial statement filings could not be retrieved for ${cleanSymbol}.`
+                  }
+                />
                 <button
                   onClick={() => refetchFinancials()}
                   className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/20 px-3.5 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/30 transition"
@@ -350,13 +373,22 @@ export default function StockDetailPage({
                 </button>
               </div>
             ) : (
-              <FinancialStatementsTable analysis={financialAnalysis} />
+              <>
+                <FinancialStatementsTable
+                  analysis={financialAnalysis}
+                  preferredPeriod={analysisPeriod}
+                />
+                <FinancialTrendChart
+                  analysis={financialAnalysis}
+                  periodType={analysisPeriod === 'quarterly' ? 'quarterly' : 'annual'}
+                />
+              </>
             )}
           </div>
         )}
 
         {/* TAB: RATIOS */}
-        {activeTab === 'ratios' && (
+        {activeTab === 'fundamentals' && (
           <div className="flex flex-col gap-6">
             {isLoadingFinancials ? (
               <div className="h-96 w-full animate-pulse rounded-3xl border border-white/10 bg-slate-900/60" />
@@ -365,9 +397,29 @@ export default function StockDetailPage({
                 Financial ratios require reported income and balance sheet statements.
               </div>
             ) : (
-              <FinancialMetricsGrid analysis={financialAnalysis} />
+              <>
+                <FinancialMetricsGrid
+                  analysis={financialAnalysis}
+                  listingCurrency={quote?.currency ?? profile?.currency}
+                />
+                <FinancialTrendChart
+                  analysis={financialAnalysis}
+                  periodType={analysisPeriod === 'quarterly' ? 'quarterly' : 'annual'}
+                />
+                {financialAnalysis.healthScore && (
+                  <HealthScoreCard healthScore={financialAnalysis.healthScore} />
+                )}
+              </>
             )}
           </div>
+        )}
+
+        {activeTab === 'shareholding' && (
+          <ShareholdingSection symbol={cleanSymbol} exchange={cleanExchange} />
+        )}
+
+        {activeTab === 'actions' && (
+          <CorporateActionsTimeline symbol={cleanSymbol} exchange={cleanExchange} />
         )}
 
         {/* TAB: VALUATION */}
@@ -380,22 +432,10 @@ export default function StockDetailPage({
                 Valuation multiples require reported earnings and cash flows.
               </div>
             ) : (
-              <ValuationSection analysis={financialAnalysis} quote={quote} />
-            )}
-          </div>
-        )}
-
-        {/* TAB: FINANCIAL HEALTH */}
-        {activeTab === 'health' && (
-          <div className="flex flex-col gap-6">
-            {isLoadingFinancials ? (
-              <div className="h-80 w-full animate-pulse rounded-3xl border border-white/10 bg-slate-900/60" />
-            ) : financialsError || !financialAnalysis ? (
-              <div className="rounded-3xl border border-rose-500/20 bg-rose-500/10 p-8 text-rose-300 text-xs">
-                Financial health scoring requires at least 2 consecutive reporting periods.
-              </div>
-            ) : (
-              <HealthScoreCard healthScore={financialAnalysis.healthScore} />
+              <>
+                <ValuationSection analysis={financialAnalysis} quote={quote} />
+                <ValuationHistoryChart symbol={cleanSymbol} exchange={cleanExchange} />
+              </>
             )}
           </div>
         )}
@@ -411,12 +451,6 @@ export default function StockDetailPage({
         {activeTab === 'news' && (
           <div className="flex flex-col gap-6">
             <StockNewsSection symbol={cleanSymbol} exchange={cleanExchange} />
-          </div>
-        )}
-
-        {/* TAB: ANNOUNCEMENTS */}
-        {activeTab === 'announcements' && (
-          <div className="flex flex-col gap-6">
             <StockAnnouncementsSection symbol={cleanSymbol} exchange={cleanExchange} />
           </div>
         )}

@@ -9,24 +9,47 @@ import {
 import { calcHealthScore } from '../../financial/healthScore/healthScoreEngine.js';
 import type { GrowthMetrics } from '../../financial/types.js';
 import type { ScreenerMetric, ScreenerPeriodType } from './screenerSchema.js';
-import type { ScreenerMetricRow } from './screenerRepository.js';
+import type { ScreenerMetricRow, ScreenerMetricValue } from './screenerRepository.js';
 
-type MetricUnit = 'percent' | 'ratio' | 'score';
+type MetricUnit = ScreenerMetricValue['unit'];
 
 function metric(
   value: FinancialMetric,
   unit?: MetricUnit,
-): {
-  value: number | null;
-  unit: MetricUnit;
-  periodEndDate: string;
-  formula: string;
-} {
+): ScreenerMetricValue {
   return {
     value: value.value !== null && Number.isFinite(value.value) ? value.value : null,
-    unit: unit ?? (value.unit === 'percent' ? 'percent' : 'ratio'),
+    unit: unit ?? (value.unit === 'percent' ? 'percent' : value.unit === 'currency' ? 'currency' : 'ratio'),
     periodEndDate: value.periodEndDate,
     formula: value.formula,
+  };
+}
+
+function numericMetric(
+  value: number | null,
+  unit: MetricUnit,
+  periodEndDate: string,
+  formula: string,
+): ScreenerMetricValue {
+  return {
+    value: value !== null && Number.isFinite(value) ? value : null,
+    unit,
+    periodEndDate,
+    formula,
+  };
+}
+
+function textMetric(
+  textValue: string | null,
+  periodEndDate: string,
+  formula: string,
+): ScreenerMetricValue {
+  return {
+    value: null,
+    textValue: textValue && textValue.trim() ? textValue.trim() : null,
+    unit: 'text',
+    periodEndDate,
+    formula,
   };
 }
 
@@ -67,6 +90,11 @@ export function buildScreenerRows(
     name: string;
     exchange: 'NSE' | 'BSE';
     currency: string;
+    sector?: string | null;
+    industry?: string | null;
+    marketCap?: number | null;
+    return1y?: number | null;
+    return3y?: number | null;
   },
 ): ScreenerMetricRow[] {
   const statements = [
@@ -101,7 +129,7 @@ export function buildScreenerRows(
     const valuationPeriodMatches =
       (analysis.ttm !== null ? periodType === 'ttm' : periodType === 'annual') &&
       analysis.valuation.peRatio.periodEndDate === value.periodEndDate;
-    const values: Record<ScreenerMetric, ReturnType<typeof metric>> = {
+    const values: Record<ScreenerMetric, ScreenerMetricValue> = {
       roe: metric(profitability.returnOnEquity),
       roa: metric(profitability.returnOnAssets),
       roce: metric(profitability.returnOnCapitalEmployed),
@@ -145,6 +173,52 @@ export function buildScreenerRows(
         periodEndDate: value.periodEndDate,
         formula: 'Deterministic 0–100 composite financial health score',
       },
+      price_to_sales: metric(
+        valuationPeriodMatches
+          ? analysis.valuation.priceToSales
+          : {
+              value: null,
+              formula: 'No valuation data for this reporting period',
+              unit: 'ratio',
+              periodEndDate: value.periodEndDate,
+              isBlended: undefined,
+            },
+      ),
+      ev_to_ebitda: metric(
+        valuationPeriodMatches
+          ? analysis.valuation.evToEbitda
+          : {
+              value: null,
+              formula: 'No valuation data for this reporting period',
+              unit: 'ratio',
+              periodEndDate: value.periodEndDate,
+              isBlended: undefined,
+            },
+      ),
+      market_cap: numericMetric(
+        instrument.marketCap ?? analysis.valuation.marketCap.value,
+        'currency',
+        value.periodEndDate,
+        'Price × SharesOutstanding',
+      ),
+      return_1y: numericMetric(
+        instrument.return1y ?? null,
+        'percent',
+        value.periodEndDate,
+        '1-year cumulative price return',
+      ),
+      return_3y: numericMetric(
+        instrument.return3y ?? null,
+        'percent',
+        value.periodEndDate,
+        '3-year cumulative price return',
+      ),
+      sector: textMetric(instrument.sector ?? null, value.periodEndDate, 'Company profile sector'),
+      industry: textMetric(
+        instrument.industry ?? null,
+        value.periodEndDate,
+        'Company profile industry',
+      ),
     };
 
     return {

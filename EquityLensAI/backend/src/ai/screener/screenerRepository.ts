@@ -11,7 +11,8 @@ import {
 
 export type ScreenerMetricValue = {
   value: number | null;
-  unit: 'percent' | 'ratio' | 'score';
+  textValue?: string | null | undefined;
+  unit: 'percent' | 'ratio' | 'score' | 'currency' | 'text';
   periodEndDate: string;
   formula?: string | undefined;
 };
@@ -41,6 +42,13 @@ export type ScreenerResult = {
   retrievedAt: string;
   isStale: boolean;
   metrics: Record<string, ScreenerMetricValue>;
+  explanation?: Array<{
+    field: string;
+    operator: string;
+    expected: number | string;
+    actual: number | string | null;
+    matched: boolean;
+  }>;
 };
 
 export type ScreenerExecutionResponse = {
@@ -261,15 +269,38 @@ export async function executeScreenerQuery(
     period: input.period,
     totalMatches: result.totalMatches,
     pagination: { offset: input.offset, limit: input.limit, total: result.totalMatches },
-    results: result.results,
+    results: result.results.map((row) => ({
+      ...row,
+      explanation: explainScreenMatch(row.metrics, effectiveFilters),
+    })),
     coverage: result.coverage,
     warnings,
   };
 }
 
+function explainScreenMatch(
+  metrics: Record<string, ScreenerMetricValue>,
+  filters: ScreenerFilter[],
+) {
+  return filters.map((filter) => {
+    const observation = metrics[filter.field];
+    const actual =
+      observation?.textValue ??
+      (observation?.value !== null && observation?.value !== undefined ? observation.value : null);
+    return {
+      field: filter.field,
+      operator: filter.operator,
+      expected: filter.value,
+      actual,
+      matched: true,
+    };
+  });
+}
+
 const metricValueSchema = z.object({
   value: z.number().finite().nullable(),
-  unit: z.enum(['percent', 'ratio', 'score']),
+  unit: z.enum(['percent', 'ratio', 'score', 'currency', 'text']),
+  textValue: z.string().nullable().optional(),
   periodEndDate: z.string(),
   formula: z.string().optional(),
 });

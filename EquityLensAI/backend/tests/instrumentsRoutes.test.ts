@@ -58,18 +58,14 @@ describe('Canonical Instruments API', () => {
   });
 
   describe('GET /api/v1/instruments/:id/shareholding', () => {
-    it('returns 503 or announcements-only payload without fabricated percentages', async () => {
+    it('returns announcements-only or unavailable payload without fabricated percentages', async () => {
       const reliance = SEED_INSTRUMENTS.find((s) => s.symbol === 'RELIANCE');
       const id = syntheticId(reliance!.exchange, reliance!.symbol);
       const res = await request(app).get(`/api/v1/instruments/${id}/shareholding`);
-      expect([200, 503]).toContain(res.status);
-      if (res.status === 200) {
-        expect(res.body.data.structuredPattern).toBeNull();
-        expect(res.body.data.availability).toBe('announcements_only');
-        expect(res.body.data.relatedAnnouncements).toBeInstanceOf(Array);
-      } else {
-        expect(res.body.success).toBe(false);
-      }
+      expect(res.status).toBe(200);
+      expect(res.body.data.structuredPattern).toBeNull();
+      expect(['announcements_only', 'unavailable']).toContain(res.body.data.availability);
+      expect(res.body.data.relatedAnnouncements).toBeInstanceOf(Array);
     });
   });
 

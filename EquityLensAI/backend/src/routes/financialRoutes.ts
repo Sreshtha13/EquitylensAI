@@ -5,6 +5,8 @@ import {
   getFinancialStatements,
   getHealthScore,
   getFinancialCacheStats,
+  getValuationHistory,
+  getSegmentFinancials,
 } from '../controllers/financialController.js';
 
 export const financialRouter = Router();
@@ -20,3 +22,9 @@ financialRouter.get('/:symbol/statements', asyncHandler(getFinancialStatements))
 
 // GET /api/v1/financial/:symbol/health-score
 financialRouter.get('/:symbol/health-score', asyncHandler(getHealthScore));
+
+// GET /api/v1/financial/:symbol/valuation-history
+financialRouter.get('/:symbol/valuation-history', asyncHandler(getValuationHistory));
+
+// GET /api/v1/financial/:symbol/segments
+financialRouter.get('/:symbol/segments', asyncHandler(getSegmentFinancials));

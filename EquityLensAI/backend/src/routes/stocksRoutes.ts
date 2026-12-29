@@ -15,6 +15,8 @@ import {
   getStockHistorical,
   getStockProfile,
   getStockPerformance,
+  getStockShareholding,
+  getStockCorporateActions,
   resolveStock,
   triggerIngestion,
   getIngestStatus,
@@ -47,6 +49,18 @@ stocksRouter.get(
   '/:symbol/performance',
   validate({ params: quoteParamsSchema, query: quoteQuerySchema }),
   getStockPerformance,
+);
+
+stocksRouter.get(
+  '/:symbol/shareholding',
+  validate({ params: quoteParamsSchema, query: quoteQuerySchema }),
+  getStockShareholding,
+);
+
+stocksRouter.get(
+  '/:symbol/corporate-actions',
+  validate({ params: quoteParamsSchema, query: quoteQuerySchema }),
+  getStockCorporateActions,
 );
 
 stocksRouter.get(
