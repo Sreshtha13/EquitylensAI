@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ApiStatus } from '@/components/common/ApiStatus';
 import { PageShell } from '@/components/common/PageShell';
 import { MarketOverviewBar } from '@/components/market/MarketOverviewBar';
+import { HomeMarketBadge } from '@/components/home/HomeMarketBadge';
 
 export default function HomePage() {
   return (
@@ -13,10 +14,7 @@ export default function HomePage() {
         {/* Call to action for Phase 2 Market Dashboard */}
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-sky-500/20 bg-gradient-to-r from-sky-500/10 via-slate-900/60 to-slate-950 p-6 shadow-xl backdrop-blur-md">
           <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/20 px-2.5 py-0.5 text-xs font-semibold text-sky-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-sky-400 animate-pulse" />
-              Live Market Data Active
-            </div>
+            <HomeMarketBadge />
             <h2 className="mt-2 text-xl font-bold text-white">
               Explore Live Market Tickers & Quotes
             </h2>

@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, Suspense, useEffect, useMemo, useState } from 'react';
+import { FormEvent, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
@@ -10,6 +10,7 @@ import { getFinancialAnalysis } from '@/services/api/financial';
 import { getStockAnnouncements } from '@/services/api/news';
 import { getSuggestedPeers } from '@/services/api/compare';
 import {
+  analyzeBullBear,
   analyzeQuarterly,
   createCopilotSession,
   deleteCopilotSession,
@@ -63,17 +64,17 @@ function CopilotWorkspace() {
     return latestAssistant?.id ?? null;
   }, [messages]);
 
-  async function refreshSessions() {
+  const refreshSessions = useCallback(async () => {
     if (!isAuthenticated) return;
     const data = await listCopilotSessions();
     setSessions(data.sessions);
-  }
+  }, [isAuthenticated]);
 
   useEffect(() => {
     void refreshSessions().catch((err: unknown) =>
       setError(err instanceof Error ? err.message : 'Unable to load sessions'),
     );
-  }, [isAuthenticated]);
+  }, [refreshSessions]);
 
   useEffect(() => {
     if (!activeId || !isAuthenticated) return;
@@ -187,12 +188,13 @@ function CopilotWorkspace() {
                 <button
                   type="button"
                   className="mt-1 text-[10px] text-rose-300"
-                  onClick={() =>
+                  onClick={() => {
+                    if (!confirm(`Delete session "${session.title}"?`)) return;
                     void deleteCopilotSession(session.id).then(() => {
                       if (activeId === session.id) setActiveId(null);
                       return refreshSessions();
-                    })
-                  }
+                    });
+                  }}
                 >
                   Delete
                 </button>
@@ -231,6 +233,11 @@ function CopilotWorkspace() {
               </article>
             ))}
           </div>
+          {isAuthenticated && !activeId && (
+            <p className="mt-4 text-xs text-amber-200/90">
+              Create or select a session to save multi-turn copilot messages.
+            </p>
+          )}
           {isAuthenticated ? (
             <form onSubmit={(event) => void onAsk(event)} className="mt-4 flex gap-2">
               <input
@@ -339,7 +346,28 @@ function CopilotWorkspace() {
             </ul>
           </div>
           <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-4">
-            <h2 className="text-sm font-semibold text-white">Quarterly</h2>
+            <h2 className="text-sm font-semibold text-white">Structured analysis</h2>
+            <button
+              type="button"
+              disabled={!isAuthenticated}
+              onClick={() =>
+                void analyzeBullBear(symbol, exchange)
+                  .then((data) =>
+                    setQuarterlyNote(
+                      typeof data.summary === 'string'
+                        ? data.summary
+                        : JSON.stringify(data).slice(0, 500),
+                    ),
+                  )
+                  .catch((err: unknown) =>
+                    setQuarterlyNote(err instanceof Error ? err.message : 'Bull/bear unavailable'),
+                  )
+              }
+              className="mt-2 rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-200 disabled:opacity-50"
+            >
+              Bull / bear synthesis
+            </button>
+            <h2 className="mt-4 text-sm font-semibold text-white">Quarterly</h2>
             <button
               type="button"
               disabled={!isAuthenticated}

@@ -3,6 +3,9 @@
 import { FormEvent, Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
+import { InstrumentSearch } from '@/components/market/InstrumentSearch';
+import type { InstrumentSummary } from '@/types';
+import { useRouter } from 'next/navigation';
 import {
   calculateValuationModel,
   createValuationModel,
@@ -27,6 +30,7 @@ const METHODS = [
 
 function ValuationStudio() {
   const { isAuthenticated } = useAuth();
+  const router = useRouter();
   const params = useSearchParams();
   const [symbol, setSymbol] = useState((params.get('symbol') ?? 'RELIANCE').toUpperCase());
   const [exchange, setExchange] = useState((params.get('exchange') ?? 'NSE').toUpperCase());
@@ -135,7 +139,9 @@ function ValuationStudio() {
             type="button"
             onClick={() => {
               setMethod(item.id);
-              if (activeId) void updateValuationModel(activeId, { method: item.id });
+              if (activeId) {
+                void updateValuationModel(activeId, { method: item.id });
+              }
             }}
             className={`rounded-lg px-3 py-1.5 text-xs ${
               method === item.id ? 'bg-sky-500 text-white' : 'border border-white/10 text-slate-300'
@@ -145,16 +151,28 @@ function ValuationStudio() {
           </button>
         ))}
       </div>
+      <div className="max-w-xl">
+        <InstrumentSearch
+          onSelect={(item: InstrumentSummary) => {
+            setSymbol(item.symbol);
+            setExchange(item.exchange);
+            router.replace(`/valuation?symbol=${item.symbol}&exchange=${item.exchange}`);
+          }}
+          selectedSymbol={symbol}
+        />
+      </div>
       <form className="flex flex-wrap gap-2" onSubmit={(event) => void createModel(event)}>
         <input
           value={symbol}
           onChange={(event) => setSymbol(event.target.value.toUpperCase())}
           className="rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white"
+          aria-label="Symbol"
         />
         <input
           value={exchange}
           onChange={(event) => setExchange(event.target.value.toUpperCase())}
           className="w-24 rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white"
+          aria-label="Exchange"
         />
         <button
           type="submit"

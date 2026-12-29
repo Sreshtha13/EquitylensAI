@@ -6,6 +6,10 @@
   color-scheme: dark;
 }
 
+html.theme-light {
+  color-scheme: light;
+}
+
 html,
 body {
   min-height: 100%;
@@ -13,4 +17,21 @@ body {
 
 body {
   @apply bg-ink-950 text-slate-100 antialiased;
+}
+
+html.theme-light body {
+  @apply bg-slate-100 text-slate-900;
+}
+
+.app-shell {
+  @apply bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.12),_transparent_42%)];
+}
+
+html.theme-light .app-shell {
+  @apply bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.08),_transparent_50%)];
+}
+
+html[data-table-density='compact'] table th,
+html[data-table-density='compact'] table td {
+  @apply px-2 py-2 text-xs;
 }

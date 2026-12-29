@@ -9,6 +9,7 @@ import { listFavorites } from '@/services/api/favorites';
 import { ApiClientError } from '@/services/api/client';
 import {
   getScreenerMetrics,
+  executeAiScreener,
   interpretScreenerQuery,
   runScreener,
   getSavedScreen,
@@ -71,6 +72,7 @@ function ScreenerContent() {
   // Natural Language State
   const [nlQuery, setNlQuery] = useState('');
   const [isInterpreting, setIsInterpreting] = useState(false);
+  const [isAiExecuting, setIsAiExecuting] = useState(false);
   const [interpretation, setInterpretation] = useState<ScreenerInterpretation | null>(null);
 
   // Execution State
@@ -209,6 +211,26 @@ function ScreenerContent() {
     }
   }
 
+  async function handleAiExecute() {
+    if (!nlQuery.trim()) {
+      setPageError('Enter a query to run the one-shot AI screener.');
+      return;
+    }
+    setPageError(null);
+    setIsAiExecuting(true);
+    try {
+      const result = await executeAiScreener(nlQuery.trim());
+      if (result.interpretation) setInterpretation(result.interpretation);
+      if (result.execution) {
+        setExecution(result.execution);
+      }
+    } catch (err: unknown) {
+      setPageError(describeApiError(err));
+    } finally {
+      setIsAiExecuting(false);
+    }
+  }
+
   async function executeCurrentScreen(
     groupToRun: ScreenerFilterGroup = rootGroup,
     selectedExchange: '' | 'NSE' | 'BSE' = exchange,
@@ -323,6 +345,12 @@ function ScreenerContent() {
             </svg>
             <span>Saved Strategies</span>
           </Link>
+          <Link
+            href="/screener/runs"
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-white/20 hover:text-white"
+          >
+            Run history
+          </Link>
         </div>
       </header>
 
@@ -383,6 +411,14 @@ function ScreenerContent() {
               ))}
             </div>
 
+            <button
+              type="button"
+              disabled={isAiExecuting || !nlQuery.trim()}
+              onClick={() => void handleAiExecute()}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:bg-white/5 disabled:opacity-50"
+            >
+              {isAiExecuting ? 'Running AI screen…' : 'AI run (one-shot)'}
+            </button>
             <button
               type="submit"
               disabled={isInterpreting || !nlQuery.trim()}

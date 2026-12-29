@@ -5,14 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { ApiClientError } from '@/services/api/client';
-
-function getSafeRedirect(value: string | null): string {
-  if (!value) return '/watchlists';
-  if (!value.startsWith('/') || value.startsWith('//') || value.includes('\\')) {
-    return '/watchlists';
-  }
-  return value;
-}
+import { resolvePostAuthPath } from '@/utils/authRedirect';
 
 function LoginForm() {
   const router = useRouter();
@@ -31,8 +24,8 @@ function LoginForm() {
     setIsSubmitting(true);
 
     try {
-      await login(email, password);
-      router.push(getSafeRedirect(searchParams.get('redirect')));
+      const prefs = await login(email, password);
+      router.push(resolvePostAuthPath(searchParams.get('redirect'), prefs.defaultLandingPage));
     } catch (err: unknown) {
       if (err instanceof ApiClientError) {
         setError(err.message);

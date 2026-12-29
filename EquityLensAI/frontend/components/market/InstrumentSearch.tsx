@@ -2,17 +2,29 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useStockSearch } from '@/hooks/useMarket';
+import { useAppPreferences } from '@/hooks/useAppPreferences';
 import type { InstrumentSummary, Market } from '@/types';
 
 type InstrumentSearchProps = {
   onSelect: (instrument: InstrumentSummary) => void;
   selectedSymbol?: string;
+  /** Overrides user default exchange → market mapping when set. */
+  initialMarket?: Market | 'all';
 };
 
-export function InstrumentSearch({ onSelect, selectedSymbol }: InstrumentSearchProps) {
+export function InstrumentSearch({
+  onSelect,
+  selectedSymbol,
+  initialMarket,
+}: InstrumentSearchProps) {
+  const { defaultMarket } = useAppPreferences();
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [marketFilter, setMarketFilter] = useState<Market | undefined>(undefined);
+  const [marketFilter, setMarketFilter] = useState<Market | undefined>(() => {
+    if (initialMarket === 'all') return undefined;
+    if (initialMarket) return initialMarket;
+    return defaultMarket;
+  });
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 

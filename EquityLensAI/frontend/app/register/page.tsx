@@ -2,12 +2,15 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { ApiClientError } from '@/services/api/client';
+import { resolvePostAuthPath } from '@/utils/authRedirect';
 
-export default function RegisterPage() {
+function RegisterForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { register } = useAuth();
 
   const [displayName, setDisplayName] = useState('');
@@ -28,7 +31,7 @@ export default function RegisterPage() {
       if (res.emailConfirmationRequired) {
         setVerificationPending(true);
       } else {
-        router.push('/watchlists');
+        router.push(resolvePostAuthPath(searchParams.get('redirect')));
       }
     } catch (err: unknown) {
       if (err instanceof ApiClientError) {
@@ -194,5 +197,13 @@ export default function RegisterPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="p-10 text-slate-400">Loading…</div>}>
+      <RegisterForm />
+    </Suspense>
   );
 }

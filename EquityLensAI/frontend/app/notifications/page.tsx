@@ -170,12 +170,20 @@ export default function NotificationsPage() {
             <p className="mt-1 text-xs text-slate-400 max-w-xs mx-auto">
               You are all caught up! New notifications will appear here when your alert conditions trigger.
             </p>
-            <Link
-              href="/alerts"
-              className="mt-4 inline-block rounded-xl bg-sky-500 px-4 py-2 text-xs font-bold text-white hover:bg-sky-400 transition"
-            >
-              Manage Alert Rules
-            </Link>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <Link
+                href="/alerts"
+                className="inline-block rounded-xl bg-sky-500 px-4 py-2 text-xs font-bold text-white hover:bg-sky-400 transition"
+              >
+                Manage Alert Rules
+              </Link>
+              <Link
+                href="/settings/preferences"
+                className="inline-block rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold text-slate-200"
+              >
+                Notification preferences
+              </Link>
+            </div>
           </div>
         ) : (
           notifications.map((notif) => (

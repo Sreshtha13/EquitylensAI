@@ -137,6 +137,19 @@ export function CreateAlertModal({
           type: 'news',
           scope: annScope,
         };
+      case 'corporate_event':
+        return { type: 'corporate_event' };
+      case 'watchlist_metric':
+        return {
+          type: 'watchlist_metric',
+          metric: 'pe_ratio',
+          operator: 'gt',
+          thresholdValue: 0,
+        };
+      default: {
+        const _exhaustive: never = alertType;
+        return _exhaustive;
+      }
     }
   };
 

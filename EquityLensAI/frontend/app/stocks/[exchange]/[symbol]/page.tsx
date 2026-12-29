@@ -1,6 +1,7 @@
 'use client';
 
-import { use, useState } from 'react';
+import { use, useEffect, useState } from 'react';
+import { useAppPreferences } from '@/hooks/useAppPreferences';
 import Link from 'next/link';
 import { useStockQuote } from '@/hooks/useMarket';
 import type { NormalizedQuote } from '@/types';
@@ -70,8 +71,15 @@ export default function StockDetailPage({
     .toUpperCase()
     .trim();
 
+  const { preferredPeriod } = useAppPreferences();
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [analysisPeriod, setAnalysisPeriod] = useState<'annual' | 'quarterly' | 'ttm'>('annual');
+
+  useEffect(() => {
+    if (preferredPeriod === 'ttm' || preferredPeriod === 'annual') {
+      setAnalysisPeriod(preferredPeriod);
+    }
+  }, [preferredPeriod]);
 
   // 1. Resolve Instrument Master
   const { isLoading: isResolving, isError: isResolveError } = useStockResolution(

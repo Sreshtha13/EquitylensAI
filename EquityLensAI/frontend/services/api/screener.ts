@@ -125,6 +125,13 @@ export function interpretScreenerQuery(input: {
   return apiClient.post<ScreenerInterpretation>('/api/v1/ai/screener/interpret', input);
 }
 
+export function executeAiScreener(query: string): Promise<{
+  interpretation: ScreenerInterpretation;
+  execution?: ScreenerExecutionResponse;
+}> {
+  return apiClient.post('/api/v1/ai/screener', { query });
+}
+
 export function executeScreener(input: {
   query?: string;
   exchange?: 'NSE' | 'BSE';

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useAppPreferences } from '@/hooks/useAppPreferences';
 import { MarketOverviewBar } from '@/components/market/MarketOverviewBar';
 import { InstrumentSearch } from '@/components/market/InstrumentSearch';
 import { QuoteCard } from '@/components/market/QuoteCard';
@@ -30,10 +31,11 @@ function MarketIntelligenceExtras() {
 }
 
 export default function MarketPage() {
-  const [selectedStock, setSelectedStock] = useState<{ symbol: string; exchange?: string }>({
+  const { defaultExchange } = useAppPreferences();
+  const [selectedStock, setSelectedStock] = useState<{ symbol: string; exchange?: string }>(() => ({
     symbol: 'RELIANCE',
-    exchange: 'NSE',
-  });
+    exchange: defaultExchange === 'US' ? 'NASDAQ' : 'NSE',
+  }));
 
   const handleSelectInstrument = (item: InstrumentSummary) => {
     setSelectedStock({

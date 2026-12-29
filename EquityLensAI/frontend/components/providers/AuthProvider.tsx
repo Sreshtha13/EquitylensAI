@@ -25,7 +25,7 @@ type AuthContextType = {
   preferences: UserPreferences | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<UserPreferences>;
   register: (email: string, password: string, displayName?: string) => Promise<RegisterResponse>;
   logout: () => Promise<void>;
   updateProfile: (data: {
@@ -109,6 +109,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(res.profile);
       setPreferences(res.preferences);
       queryClient.invalidateQueries();
+      return res.preferences;
+    } catch (e) {
+      throw e;
     } finally {
       setIsLoading(false);
     }

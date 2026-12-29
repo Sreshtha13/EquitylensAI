@@ -79,6 +79,39 @@ export async function analyzeQuarterly(symbol: string, exchange = 'NSE') {
   });
 }
 
+export async function analyzeBullBear(symbol: string, exchange = 'NSE') {
+  return apiClient.post<Record<string, unknown>>('/api/v1/copilot/analysis/bull-bear', {
+    symbol,
+    exchange,
+  });
+}
+
+export async function explainFinancialMetric(
+  symbol: string,
+  metric: string,
+  exchange = 'NSE',
+) {
+  return apiClient.post<Record<string, unknown>>('/api/v1/copilot/analysis/explain', {
+    symbol,
+    exchange,
+    metric,
+  });
+}
+
+export async function analyzeCopilotPeers(symbol: string, exchange = 'NSE') {
+  return apiClient.post<Record<string, unknown>>('/api/v1/copilot/analysis/peers', {
+    symbol,
+    exchange,
+  });
+}
+
+export async function analyzeCopilotRisk(symbol: string, exchange = 'NSE') {
+  return apiClient.post<Record<string, unknown>>('/api/v1/copilot/analysis/risk', {
+    symbol,
+    exchange,
+  });
+}
+
 export async function getRiskSummary(companyId: string) {
   return apiClient.get<RedFlagSummary>(`/api/v1/risk/company/${encodeURIComponent(companyId)}`);
 }

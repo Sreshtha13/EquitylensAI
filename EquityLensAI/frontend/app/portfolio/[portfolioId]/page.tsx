@@ -17,6 +17,12 @@ import { HoldingsTable } from '@/components/portfolio/HoldingsTable';
 import { TransactionHistoryTable } from '@/components/portfolio/TransactionHistoryTable';
 import { PortfolioPerformanceChart } from '@/components/portfolio/PortfolioPerformanceChart';
 import { PortfolioIntelligencePanel } from '@/components/portfolio/PortfolioIntelligencePanel';
+import {
+  PortfolioBrokersManager,
+  PortfolioConsolidatedSection,
+  PortfolioReconciliationSection,
+  PortfolioTaxLotsSection,
+} from '@/components/portfolio/PortfolioIntelligenceExtras';
 import { PortfolioAllocationSection } from '@/components/portfolio/PortfolioAllocationSection';
 import { TransactionModal } from '@/components/portfolio/TransactionModal';
 import { ImportExportModal } from '@/components/portfolio/ImportExportModal';
@@ -85,6 +91,12 @@ export default function PortfolioDetailPage({ params }: PortfolioDetailPageProps
     };
   }, [holdingsData]);
 
+  useEffect(() => {
+    if (!isLoadingAuth && !isAuthenticated) {
+      router.replace(`/login?redirect=/portfolio/${encodeURIComponent(portfolioId)}`);
+    }
+  }, [isAuthenticated, isLoadingAuth, portfolioId, router]);
+
   if (isLoadingAuth || isLoadingPortfolio) {
     return (
       <main className="mx-auto flex max-w-6xl items-center justify-center px-6 py-24">
@@ -94,8 +106,11 @@ export default function PortfolioDetailPage({ params }: PortfolioDetailPageProps
   }
 
   if (!isAuthenticated) {
-    router.push(`/login?redirect=/portfolio/${portfolioId}`);
-    return null;
+    return (
+      <main className="mx-auto flex max-w-md items-center justify-center px-6 py-24">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-sky-500 border-t-transparent" />
+      </main>
+    );
   }
 
   if (portfolioError || !portfolio) {
@@ -289,7 +304,13 @@ export default function PortfolioDetailPage({ params }: PortfolioDetailPageProps
         )}
 
         {activeTab === 'intelligence' && (
-          <PortfolioIntelligencePanel portfolioId={portfolioId} />
+          <div className="flex flex-col gap-6">
+            <PortfolioIntelligencePanel portfolioId={portfolioId} />
+            <PortfolioBrokersManager portfolioId={portfolioId} />
+            <PortfolioTaxLotsSection portfolioId={portfolioId} />
+            <PortfolioConsolidatedSection portfolioId={portfolioId} />
+            <PortfolioReconciliationSection portfolioId={portfolioId} />
+          </div>
         )}
       </div>
 

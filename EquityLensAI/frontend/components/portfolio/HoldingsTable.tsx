@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { PortfolioHolding } from '@equitylensai/shared';
+import { displayQuoteFreshness } from '@/utils/quoteFreshness';
 
 type HoldingsTableProps = {
   holdings: PortfolioHolding[];
@@ -202,27 +203,38 @@ export function HoldingsTable({
 
                   {/* Quote Freshness Badge */}
                   <td className="px-4 py-4 text-center">
-                    {h.quoteFreshness === 'live' ? (
-                      <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[9px] font-bold text-emerald-400 border border-emerald-500/20">
-                        Live
-                      </span>
-                    ) : h.quoteFreshness === 'delayed' ? (
-                      <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[9px] font-bold text-sky-400 border border-sky-500/20">
-                        Delayed
-                      </span>
-                    ) : h.fxStatus === 'UNAVAILABLE' || h.fxStatus === 'INVALID' ? (
-                      <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold text-amber-400 border border-amber-500/20">
-                        FX {h.fxStatus}
-                      </span>
-                    ) : h.fxStatus === 'STALE' || h.isStale ? (
-                      <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold text-amber-400 border border-amber-500/20">
-                        Stale
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[9px] font-medium text-slate-400">
-                        N/A
-                      </span>
-                    )}
+                    {(() => {
+                      if (h.fxStatus === 'UNAVAILABLE' || h.fxStatus === 'INVALID') {
+                        return (
+                          <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold text-amber-400">
+                            FX {h.fxStatus}
+                          </span>
+                        );
+                      }
+                      const freshnessUi = displayQuoteFreshness({
+                        freshness: h.quoteFreshness,
+                        isStale: h.isStale || h.fxStatus === 'STALE',
+                        observedAt: h.quoteObservedAt,
+                      });
+                      const tone =
+                        freshnessUi.variant === 'live'
+                          ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
+                          : freshnessUi.variant === 'delayed'
+                            ? 'border-sky-500/20 bg-sky-500/10 text-sky-400'
+                            : freshnessUi.variant === 'stale'
+                              ? 'border-amber-500/20 bg-amber-500/10 text-amber-400'
+                              : 'border-slate-700 bg-slate-800 text-slate-400';
+                      return (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-bold ${tone}`}
+                        >
+                          {freshnessUi.pulse && (
+                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                          )}
+                          {freshnessUi.label}
+                        </span>
+                      );
+                    })()}
                   </td>
 
                   {/* Quick Action */}

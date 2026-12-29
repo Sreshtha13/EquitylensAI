@@ -2,6 +2,7 @@ import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { QueryProvider } from '@/components/providers/QueryProvider';
 import { AuthProvider } from '@/components/providers/AuthProvider';
+import { UserPreferencesEffects } from '@/components/providers/UserPreferencesEffects';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import './globals.css';
@@ -17,7 +18,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="font-sans" suppressHydrationWarning>
         <QueryProvider>
           <AuthProvider>
-            <div className="flex min-h-screen flex-col bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.12),_transparent_42%)]">
+            <UserPreferencesEffects />
+            <div className="app-shell flex min-h-screen flex-col">
               <SiteHeader />
               {children}
               <SiteFooter />

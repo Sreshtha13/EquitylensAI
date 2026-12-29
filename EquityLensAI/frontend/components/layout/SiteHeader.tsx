@@ -31,7 +31,9 @@ export function SiteHeader() {
   }, []);
 
   const navLinks = [
+    ...(isAuthenticated ? [{ href: '/dashboard', label: 'Dashboard' }] : []),
     { href: '/stocks', label: 'Stocks' },
+    { href: '/funds', label: 'Funds' },
     { href: '/market', label: 'Markets' },
     { href: '/calendar', label: 'Calendar' },
     { href: '/news', label: 'News' },
@@ -332,6 +334,13 @@ export function SiteHeader() {
                         />
                       </svg>
                       Security
+                    </Link>
+                    <Link
+                      href="/admin"
+                      onClick={() => setDropdownOpen(false)}
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-slate-300 hover:bg-white/10 hover:text-white transition"
+                    >
+                      Operations console
                     </Link>
                   </div>
 

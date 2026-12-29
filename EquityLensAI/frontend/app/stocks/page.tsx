@@ -3,45 +3,51 @@
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { InstrumentSearch } from '@/components/market/InstrumentSearch';
+import { useAppPreferences } from '@/hooks/useAppPreferences';
 import type { InstrumentSummary } from '@/types';
+
+const FEATURED_STOCKS = [
+  {
+    symbol: 'RELIANCE',
+    exchange: 'NSE',
+    name: 'Reliance Industries Ltd.',
+    sector: 'Energy & Petrochemicals',
+  },
+  {
+    symbol: 'TCS',
+    exchange: 'NSE',
+    name: 'Tata Consultancy Services Ltd.',
+    sector: 'Information Technology',
+  },
+  { symbol: 'HDFCBANK', exchange: 'NSE', name: 'HDFC Bank Ltd.', sector: 'Financial Services' },
+  { symbol: 'INFY', exchange: 'NSE', name: 'Infosys Ltd.', sector: 'Information Technology' },
+  { symbol: 'ICICIBANK', exchange: 'NSE', name: 'ICICI Bank Ltd.', sector: 'Financial Services' },
+  {
+    symbol: 'BHARTIARTL',
+    exchange: 'NSE',
+    name: 'Bharti Airtel Ltd.',
+    sector: 'Telecommunications',
+  },
+  { symbol: 'AAPL', exchange: 'NASDAQ', name: 'Apple Inc.', sector: 'Technology & Hardware' },
+  {
+    symbol: 'MSFT',
+    exchange: 'NASDAQ',
+    name: 'Microsoft Corporation',
+    sector: 'Software & Cloud',
+  },
+] as const;
 
 export default function StocksIndexPage() {
   const router = useRouter();
+  const { defaultExchange } = useAppPreferences();
 
   const handleSelectStock = (item: InstrumentSummary) => {
     router.push(`/stocks/${encodeURIComponent(item.exchange)}/${encodeURIComponent(item.symbol)}`);
   };
 
-  const featuredStocks = [
-    {
-      symbol: 'RELIANCE',
-      exchange: 'NSE',
-      name: 'Reliance Industries Ltd.',
-      sector: 'Energy & Petrochemicals',
-    },
-    {
-      symbol: 'TCS',
-      exchange: 'NSE',
-      name: 'Tata Consultancy Services Ltd.',
-      sector: 'Information Technology',
-    },
-    { symbol: 'HDFCBANK', exchange: 'NSE', name: 'HDFC Bank Ltd.', sector: 'Financial Services' },
-    { symbol: 'INFY', exchange: 'NSE', name: 'Infosys Ltd.', sector: 'Information Technology' },
-    { symbol: 'ICICIBANK', exchange: 'NSE', name: 'ICICI Bank Ltd.', sector: 'Financial Services' },
-    {
-      symbol: 'BHARTIARTL',
-      exchange: 'NSE',
-      name: 'Bharti Airtel Ltd.',
-      sector: 'Telecommunications',
-    },
-    { symbol: 'AAPL', exchange: 'NASDAQ', name: 'Apple Inc.', sector: 'Technology & Hardware' },
-    {
-      symbol: 'MSFT',
-      exchange: 'NASDAQ',
-      name: 'Microsoft Corporation',
-      sector: 'Software & Cloud',
-    },
-  ];
+  const featuredStocks = FEATURED_STOCKS.filter((stock) =>
+    defaultExchange === 'US' ? stock.exchange !== 'NSE' : stock.exchange === 'NSE',
+  );
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-12">

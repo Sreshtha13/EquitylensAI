@@ -5,6 +5,7 @@ import { useStockQuote } from '@/hooks/useMarket';
 import { useAuth } from '@/hooks/useAuth';
 import { listFavorites, addFavorite, removeFavorite } from '@/services/api/favorites';
 import type { SupportedExchange } from '@equitylensai/shared';
+import { displayQuoteFreshness } from '@/utils/quoteFreshness';
 
 type QuoteCardProps = {
   symbol: string;
@@ -76,6 +77,11 @@ export function QuoteCard({ symbol, exchange }: QuoteCardProps) {
 
   const isPositive = (quote.change ?? 0) >= 0;
   const currencySymbol = quote.currency === 'INR' ? '₹' : '$';
+  const freshnessUi = displayQuoteFreshness({
+    freshness: quote.freshness,
+    isStale: quote.isStale,
+    observedAt: quote.observedAt,
+  });
 
   return (
     <div className="w-full rounded-3xl border border-white/10 bg-gradient-to-b from-slate-900/90 to-slate-950/90 p-6 shadow-2xl backdrop-blur-xl sm:p-8">
@@ -91,6 +97,7 @@ export function QuoteCard({ symbol, exchange }: QuoteCardProps) {
               onClick={handleFavoriteClick}
               className="text-slate-400 hover:text-amber-400 transition"
               title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+              aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
             >
               <svg
                 className={`h-5 w-5 ${isFavorite ? 'text-amber-400 fill-amber-400' : 'text-slate-500'}`}
@@ -148,17 +155,19 @@ export function QuoteCard({ symbol, exchange }: QuoteCardProps) {
         <div className="flex flex-col items-end gap-1.5">
           <div
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-              quote.freshness === 'live'
+              freshnessUi.variant === 'live'
                 ? 'border border-emerald-500/30 bg-emerald-500/15 text-emerald-300 shadow-sm shadow-emerald-500/10'
-                : 'border border-amber-500/30 bg-amber-500/15 text-amber-300'
+                : freshnessUi.variant === 'stale'
+                  ? 'border border-rose-500/30 bg-rose-500/15 text-rose-200'
+                  : 'border border-amber-500/30 bg-amber-500/15 text-amber-300'
             }`}
           >
             <span
               className={`h-2 w-2 rounded-full ${
-                quote.freshness === 'live' ? 'animate-pulse bg-emerald-400' : 'bg-amber-400'
+                freshnessUi.pulse ? 'animate-pulse bg-emerald-400' : 'bg-amber-400'
               }`}
             />
-            <span className="capitalize">{quote.freshness}</span>
+            <span>{freshnessUi.label}</span>
             <span className="opacity-60">•</span>
             <span>{quote.source === 'angel' ? 'Angel One SmartAPI' : 'Yahoo Finance'}</span>
           </div>

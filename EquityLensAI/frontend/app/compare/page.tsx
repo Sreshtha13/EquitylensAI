@@ -303,6 +303,17 @@ function CompareWorkbench() {
         </div>
       )}
 
+      {comparisonResult?.warnings && comparisonResult.warnings.length > 0 && (
+        <div className="rounded-xl border border-amber-500/20 bg-amber-950/20 p-4 text-xs text-amber-200">
+          <div className="font-semibold mb-2">Data quality notes</div>
+          <ul className="list-disc space-y-1 pl-4 text-amber-100/90">
+            {comparisonResult.warnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {selectedCompanies.length < 2 && (
         <div className="rounded-xl border border-white/10 bg-slate-900/40 p-12 text-center space-y-2">
           <div className="text-3xl">⚖️</div>

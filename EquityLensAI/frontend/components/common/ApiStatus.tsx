@@ -1,9 +1,17 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import { useHealth } from '@/hooks/useHealth';
+import { getReadiness } from '@/services/api/health';
 
 export function ApiStatus() {
   const health = useHealth();
+  const readiness = useQuery({
+    queryKey: ['health-ready'],
+    queryFn: ({ signal }) => getReadiness(signal),
+    retry: false,
+    enabled: health.isSuccess,
+  });
 
   if (health.isPending) {
     return <StatusCard label="Checking API connectivity" detail="Calling GET /api/v1/health" />;
@@ -18,10 +26,17 @@ export function ApiStatus() {
     );
   }
 
+  const readyDetail =
+    readiness.isSuccess && readiness.data?.status
+      ? `Readiness: ${readiness.data.status}`
+      : readiness.isError
+        ? 'Readiness check unavailable'
+        : 'Checking readiness…';
+
   return (
     <StatusCard
-      label="API reachable"
-      detail={`${health.data.service} reported ${health.data.status} at ${health.data.timestamp}`}
+      label="API liveness OK"
+      detail={`${health.data.service} ${health.data.status} at ${health.data.timestamp}. ${readyDetail}`}
     />
   );
 }
