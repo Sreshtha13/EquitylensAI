@@ -14,6 +14,7 @@ import { marketService } from '../../market/marketService.js';
 import { financialService } from '../../financial/financialService.js';
 import { newsRepository } from '../../news/repositories/newsRepository.js';
 import { userRepository } from '../../db/userRepository.js';
+import { calendarService } from '../../calendar/calendarService.js';
 import { alertConditionEvaluator } from '../evaluators/alertConditionEvaluator.js';
 import { logger } from '../../utils/logger.js';
 import type { EvaluationJobSummary } from '../types.js';
@@ -32,6 +33,10 @@ function mapAlertTypeToNotificationCategory(alertType: string): NotificationCate
       return 'announcement_alert';
     case 'news':
       return 'news_alert';
+    case 'corporate_event':
+      return 'corporate_event_alert';
+    case 'watchlist_metric':
+      return 'watchlist_alert';
     default:
       return 'system';
   }
@@ -40,7 +45,11 @@ function mapAlertTypeToNotificationCategory(alertType: string): NotificationCate
 export class AlertEvaluationService {
   private isEvaluating = false;
 
-  async evaluateAll(): Promise<EvaluationJobSummary> {
+  async evaluateForUser(userId: string): Promise<EvaluationJobSummary> {
+    return this.evaluateAll(userId);
+  }
+
+  async evaluateAll(userId?: string): Promise<EvaluationJobSummary> {
     const startTime = Date.now();
     if (this.isEvaluating) {
       logger.warn('Alert evaluation cycle already running; skipping concurrent run');
@@ -63,7 +72,9 @@ export class AlertEvaluationService {
     let errorsCount = 0;
 
     try {
-      const enabledRules = await alertRepository.getAllEnabledRules();
+      const enabledRules = (await alertRepository.getAllEnabledRules()).filter((rule) =>
+        userId ? rule.userId === userId : true,
+      );
       if (enabledRules.length === 0) {
         return {
           evaluatedCount: 0,
@@ -80,7 +91,9 @@ export class AlertEvaluationService {
       const quoteRules = enabledRules.filter(
         (r) => r.alertType === 'price' || r.alertType === 'percentage_change' || r.alertType === 'volume',
       );
-      const financialRules = enabledRules.filter((r) => r.alertType === 'financial_metric');
+      const financialRules = enabledRules.filter(
+        (r) => r.alertType === 'financial_metric' || r.alertType === 'watchlist_metric',
+      );
       const announcementRules = enabledRules.filter((r) => r.alertType === 'announcement');
       const newsRules = enabledRules.filter((r) => r.alertType === 'news');
 
@@ -149,6 +162,28 @@ export class AlertEvaluationService {
 
       // 5. User watchlists cache for watchlist-scoped rules
       const userWatchlistsMap = new Map<string, string[]>();
+      const corporateEventRules = enabledRules.filter((r) => r.alertType === 'corporate_event');
+      let corporateEvents: Array<{
+        symbol: string;
+        exchange: string;
+        eventType: string;
+        eventDate: string;
+        title: string;
+      }> = [];
+      if (corporateEventRules.length > 0) {
+        try {
+          const listed = await calendarService.listEvents({ limit: 500 });
+          corporateEvents = listed.map((event) => ({
+            symbol: event.symbol,
+            exchange: event.exchange,
+            eventType: event.eventType,
+            eventDate: event.eventDate,
+            title: event.title,
+          }));
+        } catch (err) {
+          logger.debug({ err }, 'Failed to fetch calendar events during evaluation');
+        }
+      }
 
       // 6. Evaluate each rule safely
       for (const rule of enabledRules) {
@@ -157,7 +192,8 @@ export class AlertEvaluationService {
           let contextWatchlistSymbols: string[] | undefined;
           if (
             (rule.ruleConfig.type === 'announcement' && rule.ruleConfig.scope === 'watchlist') ||
-            (rule.ruleConfig.type === 'news' && rule.ruleConfig.scope === 'watchlist')
+            (rule.ruleConfig.type === 'news' && rule.ruleConfig.scope === 'watchlist') ||
+            rule.ruleConfig.type === 'watchlist_metric'
           ) {
             if (!userWatchlistsMap.has(rule.userId)) {
               const watchlists = await userRepository.listWatchlists(rule.userId);
@@ -186,6 +222,7 @@ export class AlertEvaluationService {
             announcements: latestAnnouncements,
             news: latestNews,
             watchlistSymbols: contextWatchlistSymbols,
+            corporateEvents,
           });
 
           if (outcome.skipped) {
@@ -243,7 +280,16 @@ export class AlertEvaluationService {
 
           // Check user preferences before creating in-app notification
           const preferences = await notificationRepository.getPreferences(rule.userId);
-          if (preferences.inAppEnabled) {
+          const categoryEnabled =
+            (rule.alertType === 'price' && preferences.priceAlerts) ||
+            (rule.alertType === 'percentage_change' && preferences.percentageAlerts) ||
+            (rule.alertType === 'volume' && preferences.volumeAlerts) ||
+            (rule.alertType === 'financial_metric' && preferences.financialAlerts) ||
+            (rule.alertType === 'announcement' && preferences.announcementAlerts) ||
+            (rule.alertType === 'news' && preferences.newsAlerts) ||
+            rule.alertType === 'corporate_event' ||
+            rule.alertType === 'watchlist_metric';
+          if (preferences.inAppEnabled && categoryEnabled) {
             const notification: AppNotification = {
               id: crypto.randomUUID(),
               userId: rule.userId,

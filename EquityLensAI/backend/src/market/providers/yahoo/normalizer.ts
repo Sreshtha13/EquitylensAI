@@ -4,6 +4,7 @@ import type {
   NormalizedQuote,
   PriceCandle,
 } from '../../types.js';
+import { classifyQuoteFreshness } from '../../freshness.js';
 
 export function normalizeYahooQuote(
   raw: {
@@ -46,6 +47,7 @@ export function normalizeYahooQuote(
     (raw.symbol.endsWith('.NS') ? 'NSE' : raw.symbol.endsWith('.BO') ? 'BSE' : 'US');
   const market =
     metadata?.market || (exchange === 'NSE' ? 'nse' : exchange === 'BSE' ? 'bse' : 'us');
+  const freshness = classifyQuoteFreshness(observedAt);
 
   return {
     symbol: cleanSym,
@@ -67,8 +69,8 @@ export function normalizeYahooQuote(
     source: 'yahoo',
     observedAt,
     retrievedAt: now,
-    freshness: 'delayed', // Yahoo free endpoints are explicitly delayed
-    isStale: false,
+    freshness: freshness.isStale ? 'stale' : 'delayed',
+    isStale: freshness.isStale,
   };
 }
 

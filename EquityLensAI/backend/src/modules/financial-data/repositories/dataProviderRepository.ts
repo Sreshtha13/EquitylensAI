@@ -2,7 +2,6 @@ import { postgrestRequest } from '../../../db/postgrest.js';
 import { shouldUseMemoryPersistence, isDurableStoreConfigured } from '../../../db/persistence.js';
 import { marketService } from '../../../market/marketService.js';
 import { angelProvider } from '../../../market/providers/angel/index.js';
-import { yahooProvider } from '../../../market/providers/yahoo/index.js';
 import type { DataProviderRecord } from '../types.js';
 
 type ProviderDbRow = {

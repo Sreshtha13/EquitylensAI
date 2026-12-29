@@ -10,7 +10,12 @@ async function persistOrReturn(flags: Awaited<ReturnType<typeof riskRepository.p
   try {
     return await riskRepository.persistEvaluation(flags);
   } catch (error) {
-    if (error instanceof AppError && error.code === 'DATABASE_NOT_CONFIGURED') {
+    if (
+      error instanceof AppError &&
+      (error.code === 'DATABASE_NOT_CONFIGURED' ||
+        error.code === 'PERSISTENCE_FAILED' ||
+        error.code === 'DATABASE_UNAVAILABLE')
+    ) {
       return flags;
     }
     throw error;

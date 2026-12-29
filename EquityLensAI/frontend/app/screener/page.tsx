@@ -235,6 +235,8 @@ function ScreenerContent() {
       const resp = await runScreener({
         definition,
         query: nlQuery.trim() || undefined,
+        offset,
+        limit: 25,
       });
       setExecution(resp);
       setPaginationOffset(offset);

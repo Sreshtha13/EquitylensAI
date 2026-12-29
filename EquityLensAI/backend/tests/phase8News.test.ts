@@ -460,7 +460,8 @@ describe('Phase 8: Market News, Corporate Announcements & Event Intelligence', (
     it('POST /api/v1/news/ingest runs ingestion job', async () => {
       const res = await request(app)
         .post('/api/v1/news/ingest')
-        .set('x-test-user-id', 'news-ingest-user');
+        .set('x-test-user-id', 'news-ingest-user')
+        .set('x-test-admin', 'true');
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.data.success).toBe(true);

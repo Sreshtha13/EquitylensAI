@@ -25,8 +25,10 @@ export function setAuthToken(token: string | null): void {
   if (typeof window !== 'undefined') {
     if (token) {
       localStorage.setItem('equitylensai_token', token);
+      document.cookie = 'equitylens_session=1; Path=/; SameSite=Lax';
     } else {
       localStorage.removeItem('equitylensai_token');
+      document.cookie = 'equitylens_session=; Path=/; Max-Age=0; SameSite=Lax';
     }
   }
 }

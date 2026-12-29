@@ -13,6 +13,13 @@ export interface EvaluationContext {
   announcements?: CorporateAnnouncement[] | undefined;
   news?: NewsItem[] | undefined;
   watchlistSymbols?: string[] | undefined;
+  corporateEvents?: Array<{
+    symbol: string;
+    exchange: string;
+    eventType: string;
+    eventDate: string;
+    title: string;
+  }> | undefined;
   now?: Date | undefined;
 }
 
@@ -57,14 +64,10 @@ export class AlertConditionEvaluator {
         return this.evaluateNews(rule, context.news, context.watchlistSymbols, now);
 
       case 'corporate_event':
-        return {
-          triggered: false,
-          skipped: true,
-          reason: 'Corporate event alerts require calendar event batch during evaluation (Phase 5 partial)',
-        };
+        return this.evaluateCorporateEvent(rule, context.corporateEvents, now);
 
       case 'watchlist_metric':
-        return this.evaluateFinancialMetric(rule, context.financials, now);
+        return this.evaluateWatchlistMetric(rule, context.financials, now);
 
       default:
         return {
@@ -578,6 +581,101 @@ export class AlertConditionEvaluator {
       default:
         return false;
     }
+  }
+
+  private evaluateWatchlistMetric(
+    rule: AlertRule,
+    financials: FinancialAnalysis | undefined,
+    now: Date,
+  ): EvaluationOutcome {
+    if (rule.ruleConfig.type !== 'watchlist_metric') {
+      return { triggered: false, skipped: true, reason: 'Invalid watchlist metric rule config' };
+    }
+    if (!financials) {
+      return {
+        triggered: false,
+        skipped: true,
+        reason: 'Financial intelligence data not yet available for this instrument',
+      };
+    }
+    const metricValue =
+      rule.ruleConfig.metric === 'pe_ratio'
+        ? (financials.valuation?.peRatio?.value ?? null)
+        : (financials.valuation?.marketCap?.value ?? null);
+    if (metricValue === null || Number.isNaN(metricValue)) {
+      return {
+        triggered: false,
+        skipped: true,
+        reason: `Metric '${rule.ruleConfig.metric}' is not available`,
+      };
+    }
+    const triggered = this.compareNumbers(
+      metricValue,
+      rule.ruleConfig.operator,
+      rule.ruleConfig.thresholdValue,
+    );
+    return {
+      triggered,
+      skipped: false,
+      observedValue: metricValue,
+      observationTimestamp: now.toISOString(),
+      title: triggered ? `Watchlist metric: ${rule.name}` : undefined,
+      message: triggered
+        ? `${rule.symbol ?? 'Watchlist'} ${rule.ruleConfig.metric} is ${metricValue}`
+        : undefined,
+    };
+  }
+
+  private evaluateCorporateEvent(
+    rule: AlertRule,
+    events: EvaluationContext['corporateEvents'],
+    now: Date,
+  ): EvaluationOutcome {
+    if (rule.ruleConfig.type !== 'corporate_event') {
+      return { triggered: false, skipped: true, reason: 'Invalid corporate event rule config' };
+    }
+    if (!events || events.length === 0) {
+      return {
+        triggered: false,
+        skipped: true,
+        reason: 'No calendar events available for evaluation',
+      };
+    }
+
+    const daysBefore = rule.ruleConfig.daysBefore ?? 7;
+    const allowedTypes = rule.ruleConfig.eventTypes;
+    const windowEnd = new Date(now.getTime() + daysBefore * 24 * 60 * 60 * 1000);
+    const symbol = rule.symbol?.toUpperCase();
+    const exchange = (rule.exchange || 'NSE').toUpperCase();
+
+    const match = events.find((event) => {
+      if (symbol && event.symbol.toUpperCase() !== symbol) return false;
+      if (event.exchange.toUpperCase() !== exchange) return false;
+      if (allowedTypes && allowedTypes.length > 0 && !allowedTypes.includes(event.eventType)) {
+        return false;
+      }
+      const eventDate = new Date(`${event.eventDate}T00:00:00.000Z`);
+      return eventDate >= now && eventDate <= windowEnd;
+    });
+
+    if (!match) {
+      return {
+        triggered: false,
+        skipped: false,
+        reason: 'No matching corporate event in the configured window',
+      };
+    }
+
+    return {
+      triggered: true,
+      skipped: false,
+      observedValue: null,
+      observationTimestamp: `${match.eventDate}T00:00:00.000Z`,
+      deduplicationKey: `${rule.id}_${match.eventType}_${match.eventDate}`,
+      title: `Corporate event: ${match.title}`,
+      message: `${match.symbol} ${match.eventType} on ${match.eventDate}`,
+      metadata: { eventType: match.eventType, eventDate: match.eventDate },
+    };
   }
 
   private extractMetricValue(financials: FinancialAnalysis, metric: string): number | null {

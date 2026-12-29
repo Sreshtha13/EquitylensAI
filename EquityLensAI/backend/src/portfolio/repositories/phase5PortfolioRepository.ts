@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { supabaseRest } from '../../db/postgrest.js';
 import { shouldUseMemoryPersistence } from '../../db/persistence.js';
+import { throwPersistenceFailed } from '../../utils/persistenceError.js';
 import type {
   BrokerAccount,
   DividendEvent,
@@ -63,6 +64,7 @@ export const phase5PortfolioRepository = {
         `broker_accounts?user_id=eq.${encodeURIComponent(userId)}&portfolio_id=eq.${encodeURIComponent(portfolioId)}&order=created_at.asc`,
       );
       if (ok && data) return data;
+      throwPersistenceFailed('broker list');
     }
     return Array.from(memoryPhase5Store.brokers.values()).filter(
       (b) => b.userId === userId && b.portfolioId === portfolioId,
@@ -121,6 +123,7 @@ export const phase5PortfolioRepository = {
       if (filters.eventType) query += `&event_type=eq.${encodeURIComponent(filters.eventType)}`;
       const { data, ok } = await supabaseRest<InvestmentEvent[]>(query);
       if (ok && data) return data;
+      throwPersistenceFailed('investment event list');
     }
     let events = Array.from(memoryPhase5Store.investmentEvents.values());
     if (filters.from) events = events.filter((e) => e.eventDate >= filters.from!);
@@ -150,6 +153,7 @@ export const phase5PortfolioRepository = {
         `event_subscriptions?user_id=eq.${encodeURIComponent(userId)}`,
       );
       if (ok && data) return data;
+      throwPersistenceFailed('event subscription list');
     }
     return Array.from(memoryPhase5Store.subscriptions.values()).filter((s) => s.userId === userId);
   },

@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { BrokerAccount, PortfolioHolding, PortfolioTransaction } from '@equitylensai/shared';
 import { phase5PortfolioRepository } from '../repositories/phase5PortfolioRepository.js';
-import { portfolioAccountingService } from './portfolioAccountingService.js';
 import { AppError } from '../../utils/appError.js';
 
 export class BrokerAccountService {
@@ -53,7 +52,6 @@ export class BrokerAccountService {
       holdings: Array<{ symbol: string; exchange: string; quantity: number; costBasis: number }>;
     }>;
   } {
-    const ledger = portfolioAccountingService.reconstructLedger(transactions);
     const byBrokerMap = new Map<
       string,
       { brokerAccountId: string | null; brokerName: string; positions: Map<string, { qty: number; cost: number }> }

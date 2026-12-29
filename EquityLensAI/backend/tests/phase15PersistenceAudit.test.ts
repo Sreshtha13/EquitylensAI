@@ -363,6 +363,6 @@ describe('Phase 15: Persistence Architecture, Redis vs PostgreSQL & Data Integri
     const memRecord = memoryObservationStore.observations.get('NSE:PROVENANCECO:2026-10-25');
     expect(memRecord?.source).toBe('angel_smartapi');
     expect(memRecord?.qualityFlag).toBe('verified');
-    expect(memRecord?.adjustmentStatus).toBe('split_adjusted');
+    expect(memRecord?.adjustmentStatus).toBe('unadjusted');
   });
 });

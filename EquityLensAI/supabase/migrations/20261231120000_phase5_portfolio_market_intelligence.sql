@@ -238,6 +238,10 @@ alter table public.tax_calculations enable row level security;
 alter table public.event_subscriptions enable row level security;
 alter table public.event_reminders enable row level security;
 alter table public.portfolio_import_batches enable row level security;
+alter table public.dividend_events enable row level security;
+alter table public.investment_events enable row level security;
+alter table public.tax_rule_versions enable row level security;
+alter table public.alert_execution_runs enable row level security;
 
 create policy "broker_accounts_owner" on public.broker_accounts for all
   using (auth.uid() = user_id) with check (auth.uid() = user_id);

@@ -5,6 +5,7 @@ import type {
   CandleInterval,
 } from '../../types.js';
 import type { AngelQuoteItem } from './client.js';
+import { classifyQuoteFreshness } from '../../freshness.js';
 
 /**
  * Parses Angel One format date string e.g. "14-Oct-2026 16:08:11" into ISO 8601 string.
@@ -29,6 +30,7 @@ export function normalizeAngelQuote(
   const cleanSymbol = (metadata?.symbol || item.tradingSymbol).replace(/-EQ$/, '');
   const now = new Date().toISOString();
   const observedAt = parseAngelTimestamp(item.exchFeedTime);
+  const freshness = classifyQuoteFreshness(observedAt);
 
   return {
     symbol: cleanSymbol,
@@ -48,8 +50,8 @@ export function normalizeAngelQuote(
     source: 'angel',
     observedAt,
     retrievedAt: now,
-    freshness: 'live',
-    isStale: false,
+    freshness: freshness.freshness,
+    isStale: freshness.isStale,
   };
 }
 

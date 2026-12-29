@@ -64,7 +64,7 @@ export class PortfolioRiskService {
     let maxDrawdownPercent: number | null = null;
     let sharpeRatio: number | null = null;
     let portfolioBeta: number | null = null;
-    let dataCoverageDays = portfolioReturnHistory?.length ?? 0;
+    const dataCoverageDays = portfolioReturnHistory?.length ?? 0;
 
     if (portfolioReturnHistory && portfolioReturnHistory.length >= 20) {
       const returns = portfolioReturnHistory;

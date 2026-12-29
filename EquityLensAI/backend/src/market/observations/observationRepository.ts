@@ -127,7 +127,7 @@ export class ObservationRepository {
           volume: c.volume ?? 0,
           currency,
           source,
-          adjustmentStatus: 'split_adjusted',
+          adjustmentStatus: 'unadjusted',
           qualityFlag: 'verified',
         });
       }
@@ -145,7 +145,7 @@ export class ObservationRepository {
       volume: c.volume ?? 0,
       currency,
       source,
-      adjustment_status: 'split_adjusted',
+      adjustment_status: 'unadjusted',
       quality_flag: 'verified',
       ingested_at: new Date().toISOString(),
     }));

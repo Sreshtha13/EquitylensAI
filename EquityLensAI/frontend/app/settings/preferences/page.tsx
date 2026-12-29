@@ -3,6 +3,11 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
+import {
+  getAlertPreferences,
+  updateAlertPreferences,
+} from '@/services/api/notifications';
+import type { UserAlertPreferences } from '@equitylensai/shared';
 import type {
   SupportedExchange,
   SupportedCurrency,
@@ -24,6 +29,9 @@ export default function PreferencesPage() {
 
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [alertPrefs, setAlertPrefs] = useState<UserAlertPreferences | null>(null);
+  const [alertPrefsError, setAlertPrefsError] = useState<string | null>(null);
+  const [alertPrefsSaving, setAlertPrefsSaving] = useState(false);
 
   useEffect(() => {
     if (preferences) {
@@ -35,6 +43,15 @@ export default function PreferencesPage() {
       setTableDensity(preferences.tableDensity);
     }
   }, [preferences]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    void getAlertPreferences()
+      .then(setAlertPrefs)
+      .catch((err: unknown) =>
+        setAlertPrefsError(err instanceof Error ? err.message : 'Could not load alert preferences.'),
+      );
+  }, [isAuthenticated]);
 
   if (isLoading) {
     return (
@@ -229,15 +246,66 @@ export default function PreferencesPage() {
           </div>
 
           <div className="mt-6 space-y-4">
-            <div className="flex items-center justify-between p-3.5 rounded-xl border border-white/5 bg-slate-950/40">
-              <div>
-                <p className="text-xs font-semibold text-white">In-App Notification Center</p>
-                <p className="text-[11px] text-slate-400">Receive in-app alerts and unread badge counters.</p>
-              </div>
-              <span className="rounded-md bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold text-emerald-400 border border-emerald-500/20">
-                Enabled
-              </span>
-            </div>
+            {alertPrefsError && <p className="text-xs text-rose-300">{alertPrefsError}</p>}
+            {!alertPrefs && !alertPrefsError && (
+              <p className="text-xs text-slate-400">Loading alert preferences…</p>
+            )}
+            {alertPrefs && (
+              <>
+                {(
+                  [
+                    ['inAppEnabled', 'In-app notifications'],
+                    ['priceAlerts', 'Price alerts'],
+                    ['percentageAlerts', 'Percentage alerts'],
+                    ['volumeAlerts', 'Volume alerts'],
+                    ['financialAlerts', 'Financial alerts'],
+                    ['announcementAlerts', 'Announcement alerts'],
+                    ['newsAlerts', 'News alerts'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label
+                    key={key}
+                    className="flex items-center justify-between p-3.5 rounded-xl border border-white/5 bg-slate-950/40"
+                  >
+                    <span className="text-xs font-semibold text-white">{label}</span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(alertPrefs[key])}
+                      onChange={(e) =>
+                        setAlertPrefs({ ...alertPrefs, [key]: e.target.checked })
+                      }
+                    />
+                  </label>
+                ))}
+                <button
+                  type="button"
+                  disabled={alertPrefsSaving}
+                  onClick={() => {
+                    setAlertPrefsSaving(true);
+                    setAlertPrefsError(null);
+                    void updateAlertPreferences({
+                      inAppEnabled: alertPrefs.inAppEnabled,
+                      priceAlerts: alertPrefs.priceAlerts,
+                      percentageAlerts: alertPrefs.percentageAlerts,
+                      volumeAlerts: alertPrefs.volumeAlerts,
+                      financialAlerts: alertPrefs.financialAlerts,
+                      announcementAlerts: alertPrefs.announcementAlerts,
+                      newsAlerts: alertPrefs.newsAlerts,
+                    })
+                      .then(setAlertPrefs)
+                      .catch((err: unknown) =>
+                        setAlertPrefsError(
+                          err instanceof Error ? err.message : 'Could not save alert preferences.',
+                        ),
+                      )
+                      .finally(() => setAlertPrefsSaving(false));
+                  }}
+                  className="rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                >
+                  {alertPrefsSaving ? 'Saving…' : 'Save alert preferences'}
+                </button>
+              </>
+            )}
 
             <div className="flex items-center justify-between p-3.5 rounded-xl border border-white/5 bg-slate-950/40">
               <div>

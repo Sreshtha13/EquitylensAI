@@ -27,7 +27,9 @@ async function startServer(): Promise<void> {
   await initializeInstruments();
 
   if (env.NODE_ENV !== 'test') {
-    alertScheduler.start(60_000);
+    if (env.ALERT_SCHEDULER_ENABLED) {
+      alertScheduler.start(env.ALERT_EVALUATION_INTERVAL_MS);
+    }
     if (env.FINANCIAL_DATA_WORKER_ENABLED) {
       financialDataJobWorker.start(env.FINANCIAL_DATA_WORKER_POLL_MS);
       financialDataJobScheduler.start();

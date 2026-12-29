@@ -28,6 +28,7 @@ const ROUTER_MOUNTS: Record<string, string> = {
   'favoritesRoutes.ts': '/favorites',
   'newsRoutes.ts': '/news',
   'announcementsRoutes.ts': '/announcements',
+  'calendarRoutes.ts': '/calendar',
 };
 
 const METHOD_PATTERN = /\.(get|post|put|patch|delete)\(\s*['`]([^'"`]+)['`]/gi;

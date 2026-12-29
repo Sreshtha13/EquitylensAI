@@ -74,12 +74,13 @@ export async function getFinancialStatements(
 ): Promise<void> {
   try {
     const { symbol } = symbolParamSchema.parse(req.params);
-    const { exchange, periods } = analysisQuerySchema.parse(req.query);
+    const { exchange, periods, period } = analysisQuerySchema.parse(req.query);
 
     const raw = await financialService.getStatements({
       symbol: symbol.toUpperCase().replace(/\.(NS|BO)$/i, ''),
       exchange: exchange?.toUpperCase(),
       annualPeriods: periods ?? 4,
+      period,
     });
 
     sendSuccess(res, raw);

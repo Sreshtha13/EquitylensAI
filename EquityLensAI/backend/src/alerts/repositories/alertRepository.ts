@@ -1,5 +1,6 @@
 import { supabaseRest } from '../../db/postgrest.js';
 import { shouldUseMemoryPersistence } from '../../db/persistence.js';
+import { throwPersistenceFailed } from '../../utils/persistenceError.js';
 import type { AlertRule, AlertEvent } from '@equitylensai/shared';
 import type { AlertRuleDbRow, AlertEventDbRow } from '../types.js';
 
@@ -142,7 +143,7 @@ export const alertRepository = {
         const rules = data.map(mapRuleRowToDomain);
         return { rules, total: rules.length };
       }
-      return { rules: [], total: 0 };
+      throwPersistenceFailed('alert list');
     }
 
     let rules = Array.from(memoryAlertStore.rules.values()).filter((r) => r.userId === userId);
@@ -247,7 +248,7 @@ export const alertRepository = {
       if (ok && data) {
         return data.map(mapRuleRowToDomain);
       }
-      return [];
+      throwPersistenceFailed('enabled alert list');
     }
 
     let rules = Array.from(memoryAlertStore.rules.values()).filter((r) => r.enabled);
@@ -265,7 +266,7 @@ export const alertRepository = {
       if (ok && data) {
         return data.length;
       }
-      return 0;
+      throwPersistenceFailed('alert count');
     }
 
     return Array.from(memoryAlertStore.rules.values()).filter(

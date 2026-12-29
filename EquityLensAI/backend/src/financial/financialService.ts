@@ -240,11 +240,27 @@ class FinancialService {
     const cacheKey = `stmts:${(request.exchange ?? 'default').toUpperCase()}:${request.symbol.toUpperCase()}`;
 
     const cached = financialCache.get<RawFinancialData>(cacheKey);
-    if (cached && !cached.isStale) return cached.value;
+    const raw =
+      cached && !cached.isStale
+        ? cached.value
+        : normalizeRawFinancialData(await yahooFinancialProvider.getFinancialData(request));
+    if (!cached || cached.isStale) {
+      financialCache.set(cacheKey, raw);
+    }
 
-    const raw = normalizeRawFinancialData(await yahooFinancialProvider.getFinancialData(request));
-    financialCache.set(cacheKey, raw);
-    return raw;
+    const period = request.period ?? 'annual';
+    const aligned =
+      period === 'quarterly'
+        ? this.alignPeriods(raw, 'quarterly')
+        : period === 'ttm'
+          ? this.alignPeriods(raw, 'annual').slice(0, 1)
+          : this.alignPeriods(raw, 'annual');
+
+    return {
+      ...raw,
+      period,
+      statements: aligned,
+    };
   }
 
   /** Align income, balance sheet, and cash flow periods by periodEndDate */

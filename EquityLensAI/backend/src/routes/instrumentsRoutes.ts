@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { validate } from '../middleware/validate.js';
 import { requireAuth } from '../middleware/requireAuth.js';
+import { requireAdmin } from '../middleware/requireAdmin.js';
 import {
   listInstrumentsQuerySchema,
   instrumentIdParamsSchema,
@@ -96,6 +97,7 @@ instrumentsRouter.get(
 instrumentsRouter.post(
   '/:id/ingest/historical-prices',
   requireAuth,
+  requireAdmin,
   validate({ params: instrumentIdParamsSchema }),
   enqueueInstrumentHistoricalBackfill,
 );

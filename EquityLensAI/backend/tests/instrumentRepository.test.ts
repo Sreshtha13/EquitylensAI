@@ -22,6 +22,12 @@ describe('InstrumentRepository', () => {
     expect(repo.getBySymbol('tcs.ns')?.symbol).toBe('TCS');
   });
 
+  it('does not fall back to another exchange when the requested listing is missing', () => {
+    const repo = new InstrumentRepository();
+    expect(repo.getBySymbol('RELIANCE', 'NSE')?.exchange).toBe('NSE');
+    expect(repo.getBySymbol('RELIANCE', 'BSE')).toBeUndefined();
+  });
+
   it('ranks search results by relevance', () => {
     const repo = new InstrumentRepository();
 

@@ -1,5 +1,6 @@
 import { supabaseRest } from '../../db/postgrest.js';
 import { shouldUseMemoryPersistence } from '../../db/persistence.js';
+import { throwPersistenceFailed } from '../../utils/persistenceError.js';
 import type {
   Portfolio,
   PortfolioTransaction,
@@ -239,7 +240,7 @@ export const portfolioRepository = {
           total: data.length, // approximation if headers count not parsed
         };
       }
-      return { transactions: [], total: 0 };
+      throwPersistenceFailed('portfolio transaction list');
     }
 
     const all = Array.from(memoryPortfolioStore.transactions.values())

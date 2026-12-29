@@ -59,6 +59,8 @@ function CompareWorkbench() {
   const [isLoadingBenchmarks, setIsLoadingBenchmarks] = useState(false);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [benchmarkError, setBenchmarkError] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
@@ -83,6 +85,8 @@ function CompareWorkbench() {
     setIsLoadingBenchmarks(true);
     setIsLoadingHistory(true);
     setError(null);
+    setBenchmarkError(null);
+    setHistoryError(null);
 
     // 1. Primary fundamental comparison
     try {
@@ -104,8 +108,9 @@ function CompareWorkbench() {
     try {
       const benchRes = await getPeerBenchmarks(targets, period, scope);
       setBenchmarks(benchRes);
-    } catch {
+    } catch (err: unknown) {
       setBenchmarks(null);
+      setBenchmarkError(err instanceof Error ? err.message : 'Peer benchmarks unavailable.');
     } finally {
       setIsLoadingBenchmarks(false);
     }
@@ -114,8 +119,9 @@ function CompareWorkbench() {
     try {
       const histRes = await getHistoricalComparison(targets, historyInterval, period);
       setHistoricalData(histRes);
-    } catch {
+    } catch (err: unknown) {
       setHistoricalData(null);
+      setHistoryError(err instanceof Error ? err.message : 'Historical comparison unavailable.');
     } finally {
       setIsLoadingHistory(false);
     }
@@ -328,12 +334,18 @@ function CompareWorkbench() {
           ) : null}
 
           {/* 3. Peer Benchmark Cards */}
+          {benchmarkError && (
+            <p className="text-xs text-amber-300">{benchmarkError}</p>
+          )}
           <PeerBenchmarkCards
             benchmarks={benchmarks}
             isLoading={isLoadingBenchmarks}
           />
 
           {/* 4. Historical Trend & Normalized Price Performance Chart */}
+          {historyError && (
+            <p className="text-xs text-amber-300">{historyError}</p>
+          )}
           <HistoricalCompareChart
             historicalData={historicalData}
             isLoading={isLoadingHistory}

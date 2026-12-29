@@ -143,12 +143,17 @@ export function executeScreener(input: {
 export function runScreener(input: {
   definition: ScreenerStrategyDefinition;
   query?: string | undefined;
+  offset?: number | undefined;
+  limit?: number | undefined;
 }): Promise<ScreenerExecutionResponse> {
   return apiClient.post<ScreenerExecutionResponse>('/api/v1/screener/run', {
     rootGroup: input.definition.rootGroup,
     period: input.definition.period,
     exchange: input.definition.exchange ?? null,
     sort: input.definition.sort,
+    selectedColumns: input.definition.selectedColumns,
+    offset: input.offset ?? 0,
+    limit: input.limit ?? 25,
     ...(input.query ? { query: input.query } : {}),
   });
 }

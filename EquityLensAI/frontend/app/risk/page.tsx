@@ -11,11 +11,20 @@ function RiskContent() {
   const exchange = (params.get('exchange') ?? 'NSE').toUpperCase();
   const [summary, setSummary] = useState<RedFlagSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const loadSummary = () => {
+    setLoading(true);
+    setError(null);
     void getRiskSummary(`${exchange}:${symbol}`)
       .then(setSummary)
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : 'Risk data unavailable'));
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : 'Risk data unavailable'))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadSummary();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol, exchange]);
 
   return (
@@ -30,17 +39,38 @@ function RiskContent() {
         </div>
         <button
           type="button"
-          onClick={() =>
-            void evaluateRisk(`${exchange}:${symbol}`).then(() =>
-              getRiskSummary(`${exchange}:${symbol}`).then(setSummary),
-            )
-          }
+          onClick={() => {
+            setLoading(true);
+            setError(null);
+            void evaluateRisk(`${exchange}:${symbol}`)
+              .then(() => getRiskSummary(`${exchange}:${symbol}`))
+              .then(setSummary)
+              .catch((err: unknown) =>
+                setError(err instanceof Error ? err.message : 'Risk evaluation failed'),
+              )
+              .finally(() => setLoading(false));
+          }}
           className="rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-white"
         >
           Re-evaluate
         </button>
       </div>
-      {error && <p className="text-sm text-rose-300">{error}</p>}
+      {loading && <p className="text-sm text-slate-400">Loading risk flags…</p>}
+      {error && (
+        <div className="rounded-xl border border-rose-500/20 bg-rose-950/20 p-4">
+          <p className="text-sm text-rose-300">{error}</p>
+          <button
+            type="button"
+            onClick={loadSummary}
+            className="mt-3 rounded-lg border border-rose-400/30 px-3 py-1.5 text-xs font-semibold text-rose-200"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+      {!loading && !error && (summary?.flags ?? []).length === 0 && (
+        <p className="text-sm text-slate-400">No red flags were returned for this company.</p>
+      )}
       <div className="grid gap-3">
         {(summary?.flags ?? []).map((flag) => (
           <article key={flag.id} className="rounded-2xl border border-white/10 bg-slate-900/70 p-4">

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { ApiClientError } from '@/services/api/client';
+import { getPreferences } from '@/services/api/auth';
 
 function getSafeRedirect(value: string | null): string {
   if (!value) return '/watchlists';
@@ -32,7 +33,17 @@ function LoginForm() {
 
     try {
       await login(email, password);
-      router.push(getSafeRedirect(searchParams.get('redirect')));
+      const redirect = searchParams.get('redirect');
+      if (redirect) {
+        router.push(getSafeRedirect(redirect));
+        return;
+      }
+      try {
+        const prefs = await getPreferences();
+        router.push(prefs.defaultLandingPage || '/watchlists');
+      } catch {
+        router.push('/watchlists');
+      }
     } catch (err: unknown) {
       if (err instanceof ApiClientError) {
         setError(err.message);

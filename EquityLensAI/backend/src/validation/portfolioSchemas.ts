@@ -34,6 +34,13 @@ export const createTransactionSchema = z.object({
   splitRatio: z.number().positive('Split ratio must be positive').nullish(),
 });
 
+export const createBrokerAccountSchema = z.object({
+  brokerName: z.string().trim().min(1, 'Broker name is required').max(120),
+  accountLabel: z.string().trim().max(120).nullish(),
+  accountNumberMasked: z.string().trim().max(32).nullish(),
+  isPrimary: z.boolean().optional().default(false),
+});
+
 export const updateTransactionSchema = z.object({
   type: z.enum(PORTFOLIO_TRANSACTION_TYPES).optional(),
   symbol: z.string().trim().nullish(),

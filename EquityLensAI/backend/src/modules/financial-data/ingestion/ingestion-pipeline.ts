@@ -46,7 +46,7 @@ export async function runIngestionPipeline(
   const normalized = await steps.normalize(raw);
   stepLog.push('normalize');
 
-  const instrument = await steps.resolveInstrument();
+  await steps.resolveInstrument();
   stepLog.push('resolve_instrument');
 
   const quality = await steps.runQualityChecks(normalized);

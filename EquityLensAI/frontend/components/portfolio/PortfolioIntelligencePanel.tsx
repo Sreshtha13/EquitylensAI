@@ -13,7 +13,7 @@ import type { PortfolioPerformanceRange } from '@equitylensai/shared';
 import { useState } from 'react';
 
 export function PortfolioIntelligencePanel({ portfolioId }: { portfolioId: string }) {
-  const [twrRange] = useState<PortfolioPerformanceRange>('1Y');
+  const [twrRange, setTwrRange] = useState<PortfolioPerformanceRange>('1Y');
 
   const { data: xirr } = useQuery({
     queryKey: ['portfolio-xirr', portfolioId],
@@ -52,7 +52,21 @@ export function PortfolioIntelligencePanel({ portfolioId }: { portfolioId: strin
 
   return (
     <div className="flex flex-col gap-6">
-      <motionGrid
+      <div className="flex items-center gap-2 text-xs text-slate-400">
+        <span>TWR range</span>
+        <select
+          value={twrRange}
+          onChange={(e) => setTwrRange(e.target.value as PortfolioPerformanceRange)}
+          className="rounded-lg border border-white/10 bg-slate-950 px-2 py-1 text-xs text-white"
+        >
+          {(['1M', '3M', '6M', '1Y', '3Y', 'ALL'] as PortfolioPerformanceRange[]).map((range) => (
+            <option key={range} value={range}>
+              {range}
+            </option>
+          ))}
+        </select>
+      </div>
+      <MetricGrid
         items={[
           { label: 'Portfolio XIRR', value: xirrDisplay, hint: xirr?.terminalValueIncluded ? 'Includes terminal NAV' : '' },
           { label: `TWR (${twrRange})`, value: twrDisplay, hint: twr?.calculationNotes?.[0] },
@@ -90,10 +104,10 @@ export function PortfolioIntelligencePanel({ portfolioId }: { portfolioId: strin
   );
 }
 
-function motionGrid({
+function MetricGrid({
   items,
 }: {
-  items: Array<{ label: string; value: string; hint?: string }>;
+  items: Array<{ label: string; value: string; hint?: string | undefined }>;
 }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { InstrumentSearch } from '@/components/market/InstrumentSearch';
 import { useCreateResearchProject, useResearchTemplates } from '@/hooks/useResearch';
@@ -11,6 +11,7 @@ interface CreateProjectModalProps {
   onClose: () => void;
   initialSymbol?: string;
   initialExchange?: string;
+  initialTemplateId?: string | undefined;
 }
 
 export function CreateProjectModal({
@@ -18,6 +19,7 @@ export function CreateProjectModal({
   onClose,
   initialSymbol,
   initialExchange = 'NSE',
+  initialTemplateId,
 }: CreateProjectModalProps) {
   const router = useRouter();
   const { data: templatesData } = useResearchTemplates();
@@ -37,8 +39,16 @@ export function CreateProjectModal({
     initialSymbol ? `${initialSymbol} Research Workspace` : '',
   );
   const [description, setDescription] = useState('');
-  const [selectedTemplateId, setSelectedTemplateId] = useState('comprehensive_research');
+  const [selectedTemplateId, setSelectedTemplateId] = useState(
+    initialTemplateId || 'comprehensive_research',
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialTemplateId) {
+      setSelectedTemplateId(initialTemplateId);
+    }
+  }, [initialTemplateId, isOpen]);
 
   if (!isOpen) return null;
 

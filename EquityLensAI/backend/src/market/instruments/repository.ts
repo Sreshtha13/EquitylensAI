@@ -68,9 +68,15 @@ export class InstrumentRepository {
     if (exchange) {
       const match = this.exchangeSymbolIndex.get(`${exchange.toUpperCase()}:${clean}`);
       if (match) return match;
+      // Fail closed: a requested exchange must not silently resolve to another listing.
+      if (clean.endsWith('.NS') || clean.endsWith('.BO') || clean.endsWith('-EQ')) {
+        // Continue to suffix handling below, still scoped to the requested exchange.
+      } else {
+        return undefined;
+      }
     }
 
-    // Direct match
+    // Direct match only when exchange was omitted
     const direct = this.symbolIndex.get(clean);
     if (direct) return direct;
 

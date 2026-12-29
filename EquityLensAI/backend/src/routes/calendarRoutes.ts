@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { requireAuth } from '../middleware/requireAuth.js';
+import { requireAdmin } from '../middleware/requireAdmin.js';
 import {
   listCalendarEvents,
   ingestSymbolCalendar,
@@ -13,7 +14,18 @@ import {
 export const calendarRouter = Router();
 
 calendarRouter.get('/events', asyncHandler(listCalendarEvents));
-calendarRouter.get('/events/ingest/:symbol', asyncHandler(ingestSymbolCalendar));
+calendarRouter.post(
+  '/events/ingest/:symbol',
+  asyncHandler(requireAuth),
+  requireAdmin,
+  asyncHandler(ingestSymbolCalendar),
+);
+calendarRouter.get(
+  '/events/ingest/:symbol',
+  asyncHandler(requireAuth),
+  requireAdmin,
+  asyncHandler(ingestSymbolCalendar),
+);
 
 calendarRouter.use(asyncHandler(requireAuth));
 calendarRouter.get('/subscriptions', asyncHandler(listEventSubscriptions));

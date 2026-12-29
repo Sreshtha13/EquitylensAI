@@ -151,6 +151,17 @@ describe('Deterministic Ratio Calculators', () => {
       // net debt = 400 - 300 = 100. EBITDA = 250. 100 / 250 = 0.4
       expect(res.netDebtToEbitda.value).toBe(0.4);
     });
+
+    it('keeps debt ratios null when a debt limb is missing', () => {
+      const partial: BalanceSheet = {
+        ...sampleBalanceSheet,
+        longTermDebt: 300,
+        shortTermDebt: null,
+      };
+      const res = calcLeverage(partial, sampleIncome);
+      expect(res.debtToEquity.value).toBeNull();
+      expect(res.netDebtToEbitda.value).toBeNull();
+    });
   });
 
   describe('calcCashFlow', () => {
@@ -251,6 +262,13 @@ describe('Deterministic Ratio Calculators', () => {
       expect(res.peRatio.value).toBeNull();
       expect(res.marketCap.value).toBeNull();
       expect(res.enterpriseValue.value).toBeNull();
+    });
+
+    it('keeps enterprise value null when cash or debt is missing', () => {
+      const missingCash: BalanceSheet = { ...sampleBalanceSheet, cash: null };
+      const res = calcValuation(sampleIncome, missingCash, sampleCashFlow, 300, 10);
+      expect(res.enterpriseValue.value).toBeNull();
+      expect(res.evToEbitda.value).toBeNull();
     });
   });
 });

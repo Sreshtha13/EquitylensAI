@@ -12,14 +12,16 @@ export default function ResearchTemplatesPage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { data: templatesData, isLoading, isError, error, refetch } = useResearchTemplates();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | undefined>(undefined);
 
   const templates = templatesData?.templates || [];
 
-  const openTemplate = () => {
+  const openTemplate = (templateId: string) => {
     if (!isAuthenticated) {
       router.push('/login?redirect=/research/templates');
       return;
     }
+    setSelectedTemplateId(templateId);
     setIsModalOpen(true);
   };
 
@@ -137,7 +139,7 @@ export default function ResearchTemplatesPage() {
                   Version 1.0 • Grounded Provenance
                 </span>
                 <button
-                  onClick={openTemplate}
+                  onClick={() => openTemplate(tpl.id)}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/30 bg-sky-500/10 px-3.5 py-1.5 text-xs font-bold text-sky-300 transition hover:border-sky-500/50 hover:bg-sky-500/20"
                 >
                   <span>Use Template</span>
@@ -154,6 +156,7 @@ export default function ResearchTemplatesPage() {
       <CreateProjectModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
+        initialTemplateId={selectedTemplateId}
       />
     </div>
   );

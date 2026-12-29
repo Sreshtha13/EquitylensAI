@@ -9,6 +9,7 @@ import {
   updateTransactionSchema,
   previewImportSchema,
   confirmImportSchema,
+  createBrokerAccountSchema,
 } from '../validation/portfolioSchemas.js';
 import {
   listPortfolios,
@@ -67,7 +68,11 @@ portfolioRouter.get('/:portfolioId/dividends', asyncHandler(getDividendSummary))
 portfolioRouter.get('/:portfolioId/holdings/consolidated', asyncHandler(getConsolidatedHoldings));
 portfolioRouter.get('/:portfolioId/import/reconciliation', asyncHandler(reconcilePortfolio));
 portfolioRouter.get('/:portfolioId/brokers', asyncHandler(listBrokerAccounts));
-portfolioRouter.post('/:portfolioId/brokers', asyncHandler(createBrokerAccount));
+portfolioRouter.post(
+  '/:portfolioId/brokers',
+  validate({ body: createBrokerAccountSchema }),
+  asyncHandler(createBrokerAccount),
+);
 portfolioRouter.delete('/:portfolioId/brokers/:brokerId', asyncHandler(deleteBrokerAccount));
 
 // Transactions

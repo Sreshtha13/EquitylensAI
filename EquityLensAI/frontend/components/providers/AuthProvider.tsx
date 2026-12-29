@@ -101,6 +101,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void restoreSession();
   }, [restoreSession]);
 
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const theme = preferences?.theme ?? 'dark';
+    const resolved =
+      theme === 'system'
+        ? window.matchMedia('(prefers-color-scheme: light)').matches
+          ? 'light'
+          : 'dark'
+        : theme;
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.style.colorScheme = resolved;
+    document.body.dataset.density = preferences?.tableDensity ?? 'comfortable';
+  }, [preferences]);
+
   const login = async (email: string, password: string) => {
     setIsLoading(true);
     try {

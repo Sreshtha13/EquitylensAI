@@ -2,16 +2,25 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
-import { listCalendarEvents } from '@/services/api/phase5';
+import {
+  createCalendarReminder,
+  listCalendarEvents,
+  listCalendarReminders,
+  listCalendarSubscriptions,
+  upsertCalendarSubscription,
+} from '@/services/api/phase5';
 
 type ViewMode = 'list' | 'month';
 
 export default function InvestmentCalendarPage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const queryClient = useQueryClient();
   const [view, setView] = useState<ViewMode>('list');
   const [monthOffset, setMonthOffset] = useState(0);
+  const [symbol, setSymbol] = useState('RELIANCE');
+  const [exchange, setExchange] = useState('NSE');
 
   const { from, to, label } = useMemo(() => {
     const now = new Date();
@@ -27,6 +36,42 @@ export default function InvestmentCalendarPage() {
   const { data, isLoading, error } = useQuery({
     queryKey: ['calendar-events', from, to],
     queryFn: () => listCalendarEvents({ from, to }),
+  });
+
+  const subscriptions = useQuery({
+    queryKey: ['calendar-subscriptions'],
+    queryFn: listCalendarSubscriptions,
+    enabled: isAuthenticated,
+  });
+
+  const reminders = useQuery({
+    queryKey: ['calendar-reminders'],
+    queryFn: listCalendarReminders,
+    enabled: isAuthenticated,
+  });
+
+  const subscribeMutation = useMutation({
+    mutationFn: () =>
+      upsertCalendarSubscription({
+        symbol,
+        exchange,
+        eventTypes: ['dividend', 'quarterly_results', 'stock_split', 'bonus_issue'],
+        enabled: true,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['calendar-subscriptions'] });
+    },
+  });
+
+  const reminderMutation = useMutation({
+    mutationFn: (eventId: string) =>
+      createCalendarReminder({
+        eventId,
+        remindAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['calendar-reminders'] });
+    },
   });
 
   if (authLoading) {
@@ -88,9 +133,8 @@ export default function InvestmentCalendarPage() {
 
       {!isLoading && events.length === 0 && (
         <div className="rounded-xl border border-dashed border-slate-700 p-8 text-center text-slate-400">
-          No events in this period. Ingest company events via{' '}
-          <code className="text-sky-300">GET /api/v1/calendar/events/ingest/:symbol</code> or browse
-          announcements on company pages.
+          No stored calendar events in this period. Events appear after corporate-action or
+          announcement ingest. Browse company announcements if you need the source filings.
         </div>
       )}
 
@@ -110,12 +154,23 @@ export default function InvestmentCalendarPage() {
                     {evt.eventDateConfirmed ? evt.eventDate : `${evt.eventDate} (estimated)`}
                   </p>
                 </div>
-                <Link
-                  href={`/stocks/${evt.exchange.toLowerCase()}/${evt.symbol}`}
-                  className="text-sm text-sky-400 hover:underline"
-                >
-                  Company →
-                </Link>
+                <div className="flex items-center gap-3">
+                  {isAuthenticated && (
+                    <button
+                      type="button"
+                      onClick={() => reminderMutation.mutate(evt.id)}
+                      className="text-xs text-sky-300 hover:underline"
+                    >
+                      Remind me
+                    </button>
+                  )}
+                  <Link
+                    href={`/stocks/${evt.exchange.toLowerCase()}/${evt.symbol}`}
+                    className="text-sm text-sky-400 hover:underline"
+                  >
+                    Company →
+                  </Link>
+                </div>
               </div>
               <p className="mt-2 text-[11px] text-slate-500">
                 Source: {evt.sourceProvider} · {evt.verificationStatus}
@@ -125,20 +180,72 @@ export default function InvestmentCalendarPage() {
         </ul>
       )}
 
-      {view === 'month' && (
-        <motionMonthGrid events={events} label={label} />
-      )}
+      {view === 'month' && <MonthGrid events={events} label={label} />}
 
-      {!isAuthenticated && (
+      {isAuthenticated ? (
+        <section className="rounded-2xl border border-white/10 bg-slate-900/60 p-5">
+          <h2 className="text-sm font-semibold text-white">Subscriptions and reminders</h2>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <input
+              value={symbol}
+              onChange={(e) => setSymbol(e.target.value.toUpperCase())}
+              className="rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white"
+              aria-label="Subscription symbol"
+            />
+            <select
+              value={exchange}
+              onChange={(e) => setExchange(e.target.value)}
+              className="rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white"
+            >
+              <option value="NSE">NSE</option>
+              <option value="BSE">BSE</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => subscribeMutation.mutate()}
+              className="rounded-lg bg-sky-500 px-3 py-2 text-xs font-semibold text-white"
+            >
+              Subscribe
+            </button>
+          </div>
+          {subscribeMutation.error && (
+            <p className="mt-2 text-xs text-rose-300">
+              {subscribeMutation.error instanceof Error
+                ? subscribeMutation.error.message
+                : 'Could not save subscription.'}
+            </p>
+          )}
+          {subscriptions.isLoading && <p className="mt-3 text-xs text-slate-400">Loading subscriptions…</p>}
+          {subscriptions.error && (
+            <p className="mt-3 text-xs text-rose-300">Could not load subscriptions.</p>
+          )}
+          <ul className="mt-3 space-y-1 text-xs text-slate-300">
+            {(subscriptions.data ?? []).map((sub) => (
+              <li key={sub.id}>
+                {sub.symbol} · {sub.exchange} · {sub.enabled ? 'enabled' : 'disabled'}
+              </li>
+            ))}
+          </ul>
+          <h3 className="mt-4 text-xs font-semibold text-slate-400">Reminders</h3>
+          {reminders.isLoading && <p className="mt-2 text-xs text-slate-400">Loading reminders…</p>}
+          <ul className="mt-2 space-y-1 text-xs text-slate-300">
+            {(reminders.data ?? []).map((reminder) => (
+              <li key={reminder.id}>
+                Event {reminder.eventId} · {reminder.remindAt}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : (
         <p className="text-xs text-slate-500">
-          Sign in to manage event subscriptions and reminders from Settings.
+          Sign in to manage event subscriptions and reminders.
         </p>
       )}
     </div>
   );
 }
 
-function motionMonthGrid({
+function MonthGrid({
   events,
   label,
 }: {

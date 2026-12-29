@@ -38,12 +38,14 @@ export function SiteHeader() {
     { href: '/announcements', label: 'Announcements' },
     { href: '/screener', label: 'Screener' },
     { href: '/compare', label: 'Compare' },
+    { href: '/compare/saved', label: 'Saved Compare' },
     { href: '/research', label: 'Research' },
     { href: '/copilot', label: 'Copilot' },
     { href: '/risk', label: 'Risk' },
     { href: '/valuation', label: 'Valuation' },
     ...(isAuthenticated
       ? [
+          { href: '/dashboard', label: 'Dashboard' },
           { href: '/portfolio', label: 'Portfolio' },
           { href: '/watchlists', label: 'Watchlists' },
           { href: '/favorites', label: 'Favorites' },

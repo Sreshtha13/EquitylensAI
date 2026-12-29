@@ -45,7 +45,7 @@ describe('Data Quality & Provenance Validation', () => {
       regularMarketPrice: 2450.5,
       regularMarketChange: 15.2,
       regularMarketChangePercent: 0.62,
-      regularMarketTime: '2026-10-28T10:00:00Z',
+      regularMarketTime: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
     };
 
     const quote = normalizeYahooQuote(rawQuote, {

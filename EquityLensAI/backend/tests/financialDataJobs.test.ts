@@ -20,7 +20,7 @@ describe('Financial data job queue (memory)', () => {
   });
 
   it('runs symbol mapping ingestion handler', async () => {
-    const job = await ingestionJobRepository.enqueue({
+    await ingestionJobRepository.enqueue({
       jobType: 'SYMBOL_MAPPING_SYNC',
       payload: { symbol: 'RELIANCE', exchange: 'NSE' },
     });

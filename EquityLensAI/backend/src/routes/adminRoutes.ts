@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/requireAuth.js';
+import { requireAdmin } from '../middleware/requireAdmin.js';
 import {
   listIngestionJobs,
   getIngestionJob,
@@ -12,6 +13,7 @@ import {
 export const adminRouter = Router();
 
 adminRouter.use(requireAuth);
+adminRouter.use(requireAdmin);
 
 adminRouter.get('/ingestion/jobs', listIngestionJobs);
 adminRouter.get('/ingestion/jobs/:id', getIngestionJob);

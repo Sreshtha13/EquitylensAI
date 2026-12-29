@@ -157,7 +157,7 @@ export function calcLeverage(balanceSheet: BalanceSheet, income: IncomeStatement
   const interest = income.interestExpense;
   const ebitda = income.ebitda;
 
-  const totalDebt = ltDebt !== null || stDebt !== null ? (ltDebt ?? 0) + (stDebt ?? 0) : null;
+  const totalDebt = ltDebt !== null && stDebt !== null ? ltDebt + stDebt : null;
 
   const netDebt = totalDebt !== null && cash !== null ? totalDebt - cash : null;
 
@@ -327,16 +327,18 @@ export function calcValuation(
   const ebitda = income.ebitda;
   const equity = balanceSheet.totalStockholderEquity;
   const fcf = cashFlow.freeCashFlow;
-  const ltDebt = balanceSheet.longTermDebt ?? 0;
-  const stDebt = balanceSheet.shortTermDebt ?? 0;
-  const cash = balanceSheet.cash ?? 0;
+  const ltDebt = balanceSheet.longTermDebt;
+  const stDebt = balanceSheet.shortTermDebt;
+  const cash = balanceSheet.cash;
+  const totalDebt = ltDebt !== null && stDebt !== null ? ltDebt + stDebt : null;
 
   // Market Cap
   const marketCap =
     livePrice !== null && sharesOutstanding !== null ? livePrice * sharesOutstanding : null;
 
-  // Enterprise Value = MarketCap + TotalDebt - Cash
-  const ev = marketCap !== null ? marketCap + ltDebt + stDebt - cash : null;
+  // Enterprise Value = MarketCap + TotalDebt - Cash. Missing limbs stay missing.
+  const ev =
+    marketCap !== null && totalDebt !== null && cash !== null ? marketCap + totalDebt - cash : null;
 
   // EPS fallback from net income
   const eps =

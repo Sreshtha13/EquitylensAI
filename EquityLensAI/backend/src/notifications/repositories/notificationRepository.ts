@@ -1,5 +1,6 @@
 import { supabaseRest } from '../../db/postgrest.js';
 import { shouldUseMemoryPersistence } from '../../db/persistence.js';
+import { throwPersistenceFailed } from '../../utils/persistenceError.js';
 import type {
   AppNotification,
   UserAlertPreferences,
@@ -146,7 +147,7 @@ export const notificationRepository = {
         const items = data.map(mapNotificationRowToDomain);
         return { items, total: items.length, unreadCount };
       }
-      return { items: [], total: 0, unreadCount: 0 };
+      throwPersistenceFailed('notification list');
     }
 
     let items = Array.from(memoryNotificationStore.notifications.values()).filter(

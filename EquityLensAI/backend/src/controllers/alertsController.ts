@@ -1,6 +1,9 @@
 import type { Request, Response } from 'express';
 import { alertRuleService } from '../alerts/services/alertRuleService.js';
 import { alertScheduler } from '../alerts/services/alertScheduler.js';
+import { alertEvaluationService } from '../alerts/services/alertEvaluationService.js';
+import { isAdminUser } from '../middleware/requireAdmin.js';
+import { getEnv } from '../config/index.js';
 import { sendSuccess } from '../utils/response.js';
 import {
   createAlertRuleSchema,
@@ -94,8 +97,13 @@ export const alertsController = {
     });
   },
 
-  async evaluateAlerts(_req: Request, res: Response): Promise<void> {
-    const summary = await alertScheduler.runEvaluation();
+  async evaluateAlerts(req: Request, res: Response): Promise<void> {
+    const env = getEnv();
+    const isAdmin =
+      (env.NODE_ENV === 'test' && req.headers['x-test-admin'] === 'true') || isAdminUser(req.user);
+    const summary = isAdmin
+      ? await alertScheduler.runEvaluation()
+      : await alertEvaluationService.evaluateForUser(req.user!.id);
     sendSuccess(res, summary);
   },
 

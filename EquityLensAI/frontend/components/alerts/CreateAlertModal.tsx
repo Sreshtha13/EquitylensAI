@@ -137,6 +137,18 @@ export function CreateAlertModal({
           type: 'news',
           scope: annScope,
         };
+      case 'corporate_event':
+        return {
+          type: 'corporate_event',
+          daysBefore: 7,
+        };
+      case 'watchlist_metric':
+        return {
+          type: 'watchlist_metric',
+          metric: 'pe_ratio',
+          operator: 'gt',
+          thresholdValue: parseFloat(thresholdValue || '0'),
+        };
     }
   };
 
@@ -255,6 +267,8 @@ export function CreateAlertModal({
                   { type: 'financial_metric', label: 'Fundamental Ratio' },
                   { type: 'announcement', label: 'Disclosures' },
                   { type: 'news', label: 'News Feed' },
+                  { type: 'corporate_event', label: 'Corporate Event' },
+                  { type: 'watchlist_metric', label: 'Watchlist Metric' },
                 ] as const
               ).map((tab) => (
                 <button

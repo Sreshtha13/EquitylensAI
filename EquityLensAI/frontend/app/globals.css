@@ -6,6 +6,15 @@
   color-scheme: dark;
 }
 
+html[data-theme='light'] body {
+  @apply bg-slate-50 text-slate-900;
+}
+
+html[data-theme='light'] .bg-slate-950\/80,
+html[data-theme='light'] header {
+  background-color: rgb(248 250 252 / 0.9);
+}
+
 html,
 body {
   min-height: 100%;

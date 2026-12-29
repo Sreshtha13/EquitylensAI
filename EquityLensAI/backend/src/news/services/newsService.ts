@@ -12,6 +12,7 @@ import { providerRegistry } from '../providers/registry.js';
 import { newsNormalizer } from '../normalizers/newsNormalizer.js';
 import { newsSummarizer } from '../summarization/newsSummarizer.js';
 import { instrumentRepository } from '../../market/instruments/repository.js';
+import { isRetrievedAtStale } from '../../market/freshness.js';
 import { userRepository } from '../../db/userRepository.js';
 import { AppError } from '../../utils/appError.js';
 import { logger } from '../../utils/logger.js';
@@ -82,7 +83,7 @@ export class NewsService {
       freshness: {
         lastRetrievedAt: items[0]?.retrievedAt || new Date().toISOString(),
         provider: 'Google News RSS (Verified Financial Press)',
-        isStale: false,
+        isStale: isRetrievedAtStale(items[0]?.retrievedAt),
       },
     };
   }
@@ -156,7 +157,7 @@ export class NewsService {
       freshness: {
         lastRetrievedAt: items[0]?.retrievedAt || new Date().toISOString(),
         provider: 'Google News RSS',
-        isStale: false,
+        isStale: isRetrievedAtStale(items[0]?.retrievedAt),
       },
     };
   }
@@ -230,7 +231,7 @@ export class NewsService {
       freshness: {
         lastRetrievedAt: items[0]?.retrievedAt || new Date().toISOString(),
         provider: 'Official Exchange Disclosures (NSE/BSE)',
-        isStale: false,
+        isStale: isRetrievedAtStale(items[0]?.retrievedAt),
       },
     };
   }
@@ -314,7 +315,7 @@ export class NewsService {
       freshness: {
         lastRetrievedAt: items[0]?.retrievedAt || new Date().toISOString(),
         provider: `${resolvedExchange} Official Corporate Filings`,
-        isStale: false,
+        isStale: isRetrievedAtStale(items[0]?.retrievedAt),
       },
     };
   }
@@ -368,7 +369,7 @@ export class NewsService {
         items: [],
         symbolsWatched: [],
         pagination: { page, pageSize: limit, total: 0, hasMore: false },
-        freshness: { lastRetrievedAt: new Date().toISOString(), provider: 'None', isStale: false },
+        freshness: { lastRetrievedAt: new Date().toISOString(), provider: 'None', isStale: true },
       };
     }
 
@@ -405,7 +406,7 @@ export class NewsService {
       freshness: {
         lastRetrievedAt: items[0]?.retrievedAt || new Date().toISOString(),
         provider: 'Aggregated Watchlist News',
-        isStale: false,
+        isStale: isRetrievedAtStale(items[0]?.retrievedAt),
       },
     };
   }

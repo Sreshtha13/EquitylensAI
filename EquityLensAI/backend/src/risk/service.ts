@@ -16,7 +16,14 @@ export class RiskService {
     try {
       flags = await riskRepository.listCompany(cleanSymbol, cleanExchange);
     } catch (error) {
-      if (!(error instanceof AppError && error.code === 'DATABASE_NOT_CONFIGURED')) {
+      if (
+        !(
+          error instanceof AppError &&
+          (error.code === 'DATABASE_NOT_CONFIGURED' ||
+            error.code === 'PERSISTENCE_FAILED' ||
+            error.code === 'DATABASE_UNAVAILABLE')
+        )
+      ) {
         throw error;
       }
     }
@@ -58,7 +65,12 @@ export class RiskService {
         true,
       );
     } catch (error) {
-      if (error instanceof AppError && error.code === 'DATABASE_NOT_CONFIGURED') {
+      if (
+        error instanceof AppError &&
+        (error.code === 'DATABASE_NOT_CONFIGURED' ||
+          error.code === 'PERSISTENCE_FAILED' ||
+          error.code === 'DATABASE_UNAVAILABLE')
+      ) {
         return this.evaluate(symbol, exchange);
       }
       throw error;
