@@ -3,6 +3,7 @@ import { financialService } from '../../financial/financialService.js';
 import { instrumentRepository } from '../../market/instruments/repository.js';
 import { marketService } from '../../market/marketService.js';
 import { AppError } from '../../utils/appError.js';
+import { newsService } from '../../news/services/newsService.js';
 import type { ResearchEvidence, ResearchIntent, ResearchRequest } from './researchSchema.js';
 
 export type ResolvedInstrument = {
@@ -396,10 +397,51 @@ async function buildSingleContext(
 export async function buildResearchContext(
   request: ResearchRequest,
   intent: ResearchIntent,
+  options: { userId?: string } = {},
 ): Promise<ResearchContext> {
   const context = await buildSingleContext(request.symbol, request.exchange, intent);
+  if (/\b(news|announcement|disclosure|event)\b/i.test(request.question)) {
+    try {
+      const news = await newsService.getStockNews(request.symbol, request.exchange, { limit: 5, page: 1 });
+      for (const item of news.items ?? []) {
+        context.evidence.push({
+          id: `news-${item.id}`.slice(0, 100),
+          type: 'news',
+          metric: 'headline',
+          value: item.title.slice(0, 100),
+          unit: null,
+          period: item.publishedAt ? item.publishedAt.slice(0, 50) : null,
+          source: item.sourceName.slice(0, 100),
+          timestamp: item.retrievedAt,
+        });
+      }
+      const announcements = await newsService.getStockAnnouncements(request.symbol, request.exchange, {
+        limit: 5,
+        page: 1,
+      });
+      for (const item of announcements.items ?? []) {
+        context.evidence.push({
+          id: `ann-${item.id}`.slice(0, 100),
+          type: 'announcement',
+          metric: 'title',
+          value: item.title.slice(0, 100),
+          unit: null,
+          period: item.publishedAt.slice(0, 50),
+          source: item.exchange,
+          timestamp: item.publishedAt,
+        });
+      }
+      context.evidence = context.evidence.slice(0, 60);
+      context.missingData = context.missingData.filter(
+        (item) => !item.includes('Verified news, company events'),
+      );
+    } catch {
+      context.missingData.push('News and announcements could not be retrieved for citation.');
+    }
+  }
+
   if (
-    /\b(news|event|management|ceo|guidance|industry|market share|competitor|forecast|target price|future price|next quarter)\b/i.test(
+    /\b(management|ceo|guidance|industry|market share|competitor|forecast|target price|future price|next quarter)\b/i.test(
       request.question,
     )
   ) {
@@ -414,9 +456,42 @@ export async function buildResearchContext(
       request.question,
     )
   ) {
-    context.missingData.push(
-      'The question requests a metric or valuation method that is not currently supported by the deterministic calculation services.',
-    );
+    let studioSupported = false;
+    if (
+      options.userId &&
+      /\b(discounted cash flow|dcf valuation|intrinsic value)\b/i.test(request.question)
+    ) {
+      const { valuationRepository } = await import('../../valuation/repository.js');
+      const models = await valuationRepository.listByUser(options.userId);
+      const match = models.find(
+        (model) =>
+          model.symbol === context.instrument.symbol && model.exchange === context.instrument.exchange,
+      );
+      if (match) {
+        const stored = await valuationRepository.get(match.id, options.userId);
+        if (stored?.result && typeof stored.result.perShareValue === 'number') {
+          studioSupported = true;
+          context.evidence.push({
+            id: 'studio-per-share',
+            type: 'metric',
+            metric: 'studioPerShareValue',
+            value: stored.result.perShareValue,
+            unit: typeof stored.result.currency === 'string' ? stored.result.currency : context.instrument.currency,
+            period:
+              typeof stored.snapshot?.periodEndDate === 'string' ? stored.snapshot.periodEndDate : null,
+            source: 'valuation-studio',
+            timestamp: match.updatedAt,
+          });
+        }
+      }
+    }
+    if (!studioSupported) {
+      context.missingData.push(
+        /\b(discounted cash flow|dcf valuation|intrinsic value)\b/i.test(request.question)
+          ? 'DCF or intrinsic value is not currently supported unless a saved or calculated Valuation Studio result exists.'
+          : 'The question requests a metric or valuation method that is not currently supported by the deterministic calculation services.',
+      );
+    }
     context.missingData = [...new Set(context.missingData)].slice(0, 20);
   }
 

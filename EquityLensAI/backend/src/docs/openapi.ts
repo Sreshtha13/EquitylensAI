@@ -93,6 +93,9 @@ export const openApiSpec = {
     { name: 'Alerts', description: 'User alert rules, evaluation, and event history' },
     { name: 'Notifications', description: 'In-app notifications and delivery preferences' },
     { name: 'Research', description: 'Research projects, notes, reports, and exports' },
+    { name: 'Copilot', description: 'Authenticated multi-turn research copilot, documents, and analysis products' },
+    { name: 'Risk', description: 'Deterministic company red-flag evaluation' },
+    { name: 'Valuation Studio', description: 'Deterministic DCF and multiple-based valuation models' },
   ],
   paths: {
     '/': {
@@ -3037,6 +3040,282 @@ export const openApiSpec = {
           { name: 'reportId', in: 'path', required: true, schema: { type: 'string' } },
         ],
         responses: { '200': { description: 'CSV document' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/copilot/sessions': {
+      get: {
+        tags: ['Copilot'],
+        summary: 'List copilot sessions',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Sessions' }, '401': { description: 'Unauthorized' } },
+      },
+      post: {
+        tags: ['Copilot'],
+        summary: 'Create copilot session',
+        security: [{ BearerAuth: [] }],
+        responses: { '201': { description: 'Created' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/copilot/sessions/{id}': {
+      get: {
+        tags: ['Copilot'],
+        summary: 'Get copilot session',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Session' }, '404': { description: 'Not found' } },
+      },
+      delete: {
+        tags: ['Copilot'],
+        summary: 'Delete copilot session',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Deleted' }, '404': { description: 'Not found' } },
+      },
+    },
+    '/api/v1/copilot/sessions/{id}/messages': {
+      post: {
+        tags: ['Copilot'],
+        summary: 'Ask a copilot question',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Turn' }, '401': { description: 'Unauthorized' } },
+      },
+    },
+    '/api/v1/copilot/documents': {
+      get: {
+        tags: ['Copilot'],
+        summary: 'List uploaded documents',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Documents' } },
+      },
+      post: {
+        tags: ['Copilot'],
+        summary: 'Upload annual report PDF',
+        security: [{ BearerAuth: [] }],
+        responses: { '201': { description: 'Uploaded' } },
+      },
+    },
+    '/api/v1/copilot/documents/{id}': {
+      get: {
+        tags: ['Copilot'],
+        summary: 'Get uploaded document',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Document' }, '404': { description: 'Not found' } },
+      },
+    },
+    '/api/v1/copilot/documents/{id}/download': {
+      get: {
+        tags: ['Copilot'],
+        summary: 'Download private PDF',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'PDF' }, '404': { description: 'Not found' } },
+      },
+    },
+    '/api/v1/copilot/documents/{id}/ask': {
+      post: {
+        tags: ['Copilot'],
+        summary: 'Ask a question about an uploaded document',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Answer' } },
+      },
+    },
+    '/api/v1/copilot/documents/{id}/analyze': {
+      post: {
+        tags: ['Copilot'],
+        summary: 'Analyze uploaded annual report',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Analysis' } },
+      },
+    },
+    '/api/v1/copilot/analysis/quarterly': {
+      post: {
+        tags: ['Copilot'],
+        summary: 'Deterministic quarterly QoQ and YoY analysis',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Quarterly tables' } },
+      },
+    },
+    '/api/v1/copilot/analysis/news': {
+      post: {
+        tags: ['Copilot'],
+        summary: 'News and disclosure analysis',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'News analysis' } },
+      },
+    },
+    '/api/v1/copilot/analysis/bull-bear': {
+      post: {
+        tags: ['Copilot'],
+        summary: 'Evidence-bounded bull and bear arguments',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Bull bear' } },
+      },
+    },
+    '/api/v1/copilot/analysis/peers': {
+      post: {
+        tags: ['Copilot'],
+        summary: 'Peer analysis',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Peers' } },
+      },
+    },
+    '/api/v1/copilot/analysis/risk': {
+      post: {
+        tags: ['Copilot'],
+        summary: 'Risk explanation from deterministic flags',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Risk' } },
+      },
+    },
+    '/api/v1/copilot/analysis/explain': {
+      post: {
+        tags: ['Copilot'],
+        summary: 'Deterministic financial metric explanation',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Explanation' } },
+      },
+    },
+    '/api/v1/risk/company/{companyId}': {
+      get: {
+        tags: ['Risk'],
+        summary: 'Company red flags',
+        parameters: [{ name: 'companyId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Flags' } },
+      },
+    },
+    '/api/v1/risk/company/{companyId}/history': {
+      get: {
+        tags: ['Risk'],
+        summary: 'Red flag history',
+        parameters: [{ name: 'companyId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'History' } },
+      },
+    },
+    '/api/v1/risk/company/{companyId}/summary': {
+      get: {
+        tags: ['Risk'],
+        summary: 'Red flag summary',
+        parameters: [{ name: 'companyId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Summary' } },
+      },
+    },
+    '/api/v1/risk/company/{companyId}/evaluate': {
+      post: {
+        tags: ['Risk'],
+        summary: 'Evaluate company red flags',
+        parameters: [{ name: 'companyId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Evaluated flags' } },
+      },
+    },
+    '/api/v1/risk/flags/{flagId}': {
+      get: {
+        tags: ['Risk'],
+        summary: 'Red flag detail',
+        parameters: [{ name: 'flagId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Flag' }, '404': { description: 'Not found' } },
+      },
+    },
+    '/api/v1/valuation/company/{companyId}/financial-inputs': {
+      get: {
+        tags: ['Valuation Studio'],
+        summary: 'Valuation financial inputs',
+        parameters: [{ name: 'companyId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Inputs' } },
+      },
+    },
+    '/api/v1/valuation/company/{companyId}/peers': {
+      get: {
+        tags: ['Valuation Studio'],
+        summary: 'Peer multiples for studio',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'companyId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Peers' } },
+      },
+    },
+    '/api/v1/valuation/models': {
+      get: {
+        tags: ['Valuation Studio'],
+        summary: 'List valuation models',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Models' } },
+      },
+      post: {
+        tags: ['Valuation Studio'],
+        summary: 'Create valuation model',
+        security: [{ BearerAuth: [] }],
+        responses: { '201': { description: 'Created' } },
+      },
+    },
+    '/api/v1/valuation/models/{id}': {
+      get: {
+        tags: ['Valuation Studio'],
+        summary: 'Get valuation model',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Model' }, '404': { description: 'Not found' } },
+      },
+      patch: {
+        tags: ['Valuation Studio'],
+        summary: 'Update valuation model',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Updated' }, '404': { description: 'Not found' } },
+      },
+      delete: {
+        tags: ['Valuation Studio'],
+        summary: 'Delete valuation model',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Deleted' } },
+      },
+    },
+    '/api/v1/valuation/models/{id}/reproduce': {
+      post: {
+        tags: ['Valuation Studio'],
+        summary: 'Reproduce valuation from stored snapshot',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Reproduced result' } },
+      },
+    },
+    '/api/v1/valuation/models/{id}/calculate': {
+      post: {
+        tags: ['Valuation Studio'],
+        summary: 'Calculate valuation model',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Result' } },
+      },
+    },
+    '/api/v1/valuation/models/{id}/scenarios': {
+      post: {
+        tags: ['Valuation Studio'],
+        summary: 'Run bull base bear scenarios',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Scenarios' } },
+      },
+    },
+    '/api/v1/valuation/models/{id}/sensitivity': {
+      post: {
+        tags: ['Valuation Studio'],
+        summary: 'Run sensitivity tables',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Sensitivity' } },
+      },
+    },
+    '/api/v1/valuation/models/{id}/duplicate': {
+      post: {
+        tags: ['Valuation Studio'],
+        summary: 'Duplicate valuation model',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '201': { description: 'Duplicated' } },
       },
     },
   },

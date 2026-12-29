@@ -87,6 +87,17 @@ export const PRIVATE_TABLES = [
   'research_reports',
   'research_report_versions',
   'research_notes',
+  'research_sessions',
+  'research_messages',
+  'research_evidence',
+  'ai_usage_logs',
+  'document_uploads',
+  'document_extractions',
+  'valuation_models',
+  'valuation_assumptions',
+  'valuation_scenarios',
+  'valuation_input_snapshots',
+  'valuation_results',
 ] as const;
 
 export const PUBLIC_READ_TABLES = [
@@ -112,4 +123,6 @@ export const SERVICE_ROLE_TABLES = [
   'data_source_records',
   'data_quality_checks',
   'ingestion_jobs',
+  'red_flag_evaluations',
+  'red_flags',
 ] as const;

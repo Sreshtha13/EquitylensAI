@@ -202,6 +202,7 @@ export async function runResearch(
   input: ResearchRequest,
   requestId?: string,
   client: AiClient = new GeminiClient(),
+  userId?: string,
 ): Promise<ResearchResponse> {
   const request = researchRequestSchema.parse(input);
   const env = getEnv();
@@ -214,7 +215,7 @@ export async function runResearch(
   }
 
   const intent = classifyResearchIntent(request.question, Boolean(request.comparisonInstrument));
-  const context = await buildResearchContext(request, intent);
+  const context = await buildResearchContext(request, intent, userId ? { userId } : {});
   const prompt = buildResearchPrompt(request, intent, context);
   if (Buffer.byteLength(prompt, 'utf8') > 24_000) {
     throw new AppError(

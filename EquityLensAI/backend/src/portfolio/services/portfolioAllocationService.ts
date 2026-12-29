@@ -16,11 +16,13 @@ export class PortfolioAllocationService {
     const portfolioId = summary.portfolioId;
     const totalValue = summary.totalPortfolioValue ?? summary.currentHoldingsValue ?? 0;
 
-    // 1. Asset Allocation (Equity, ETF, Cash)
+    // 1. Asset Allocation (Equity, ETF, Mutual Fund, Cash)
     const assetMap = new Map<string, number>();
     for (const h of holdings) {
       if (h.marketValue !== null) {
-        const cat = h.assetType === 'etf' ? 'ETF' : 'Equity';
+        let cat = 'Direct Equity';
+        if (h.assetType === 'etf') cat = 'ETF';
+        else if ((h as { instrumentKind?: string }).instrumentKind === 'mutual_fund') cat = 'Mutual Fund';
         assetMap.set(cat, (assetMap.get(cat) ?? 0) + h.marketValue);
       }
     }
@@ -103,6 +105,14 @@ export class PortfolioAllocationService {
         ? Number(((top5Value / holdingsTotalMarketValue) * 100).toFixed(1))
         : null;
 
+    const top10Value = pricedHoldings
+      .slice(0, 10)
+      .reduce((sum, h) => sum + (h.marketValue ?? 0), 0);
+    const top10HoldingsWeight =
+      pricedHoldings.length > 0 && holdingsTotalMarketValue > 0
+        ? Number(((top10Value / holdingsTotalMarketValue) * 100).toFixed(1))
+        : null;
+
     return {
       portfolioId,
       assetAllocation,
@@ -110,6 +120,7 @@ export class PortfolioAllocationService {
       concentration: {
         topHoldingWeight,
         top5HoldingsWeight,
+        top10HoldingsWeight,
         totalHoldings: holdings.length,
       },
       sectorCoveragePercent,

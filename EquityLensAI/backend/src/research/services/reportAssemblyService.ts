@@ -17,6 +17,8 @@ import { newsService } from '../../news/services/newsService.js';
 import { peerDiscoveryService } from '../../compare/services/peerDiscoveryService.js';
 import { benchmarkService } from '../../compare/services/benchmarkService.js';
 import { logger } from '../../utils/logger.js';
+import { buildBullBear } from '../../ai/analysis/products.js';
+import { riskService } from '../../risk/service.js';
 
 export interface AssembledReportData {
   quote: NormalizedQuote | null;
@@ -216,6 +218,19 @@ export class ReportAssemblyService {
       });
     }
 
+    let bullBear: Awaited<ReturnType<typeof buildBullBear>> | null = null;
+    let riskSummary: Awaited<ReturnType<typeof riskService.getCompany>> | null = null;
+    try {
+      bullBear = await buildBullBear(symbol, exchange);
+    } catch (err) {
+      logger.debug({ err, symbol }, 'Bull/bear assembly skipped');
+    }
+    try {
+      riskSummary = await riskService.getCompany(symbol, exchange);
+    } catch (err) {
+      logger.debug({ err, symbol }, 'Red-flag assembly skipped');
+    }
+
     // 4. Construct initial sections based on template default sections
     const sections: ResearchReportSection[] = [];
     let position = 0;
@@ -390,17 +405,21 @@ export class ReportAssemblyService {
         }
 
         case 'risks_and_uncertainties': {
-          const debtVal = financials?.leverage?.debtToEquity?.value ?? 0;
-          const currRatio = financials?.liquidity?.currentRatio?.value ?? 2;
+          const debtVal = financials?.leverage?.debtToEquity?.value ?? null;
+          const currRatio = financials?.liquidity?.currentRatio?.value ?? null;
           const riskPoints: string[] = [];
 
-          if (debtVal > 1.5) {
+          if (debtVal === null) {
+            riskPoints.push('- **Leverage Exposure:** Debt-to-Equity is unavailable and is not treated as zero.');
+          } else if (debtVal > 1.5) {
             riskPoints.push(`- **Leverage Exposure:** Debt-to-Equity is elevated at ${debtVal.toFixed(2)}, indicating reliance on external borrowing.`);
           } else {
-            riskPoints.push(`- **Solvency Position:** Debt-to-Equity is controlled at ${debtVal.toFixed(2)}.`);
+            riskPoints.push(`- **Solvency Position:** Debt-to-Equity is ${debtVal.toFixed(2)}.`);
           }
 
-          if (currRatio < 1.0) {
+          if (currRatio === null) {
+            riskPoints.push('- **Working Capital:** Current ratio is unavailable and is not treated as a healthy default.');
+          } else if (currRatio < 1.0) {
             riskPoints.push(`- **Working Capital Tightness:** Current ratio is ${currRatio.toFixed(2)}, which is below standard 1.0 liquidity threshold.`);
           }
 
@@ -433,6 +452,115 @@ export class ReportAssemblyService {
             `- **Peer Discovery:** GICS/Sector matching with market capitalization tiered bounds\n` +
             `- **Corporate Filings:** Official exchange circulars from NSE/BSE\n\n` +
             `*Generated at ${nowIso} by EquityLensAI Research Platform.*`;
+          break;
+        }
+
+        case 'income_statement_review': {
+          const income = financials?.latestAnnual?.income;
+          content = `### Income Statement Review\n\n` +
+            `- Revenue: ${income?.totalRevenue ?? 'unavailable'}\n` +
+            `- Operating income: ${income?.operatingIncome ?? 'unavailable'}\n` +
+            `- Net income: ${income?.netIncome ?? 'unavailable'}\n` +
+            `- Period: ${income?.periodEndDate ?? 'unavailable'}\n` +
+            `- Currency: ${financials?.currency ?? 'unavailable'}\n` +
+            `- Scope: ${financials?.statementScope ?? 'unverified'}`;
+          break;
+        }
+
+        case 'balance_sheet_review': {
+          const bs = financials?.latestAnnual?.balanceSheet;
+          content = `### Balance Sheet Review\n\n` +
+            `- Cash: ${bs?.cash ?? 'unavailable'}\n` +
+            `- Receivables: ${bs?.netReceivables ?? 'unavailable'}\n` +
+            `- Inventory: ${bs?.inventory ?? 'unavailable'}\n` +
+            `- Total debt components: short-term ${bs?.shortTermDebt ?? 'unavailable'}, long-term ${bs?.longTermDebt ?? 'unavailable'}\n` +
+            `- Equity: ${bs?.totalStockholderEquity ?? 'unavailable'}`;
+          break;
+        }
+
+        case 'cash_flow_review': {
+          const cf = financials?.latestAnnual?.cashFlow;
+          content = `### Cash Flow Review\n\n` +
+            `- Operating cash flow: ${cf?.operatingCashFlow ?? 'unavailable'}\n` +
+            `- Capex: ${cf?.capitalExpenditures ?? 'unavailable'}\n` +
+            `- Free cash flow: ${cf?.freeCashFlow ?? 'unavailable'}\n` +
+            `- D&A: ${cf?.deprecationAndAmortization ?? 'unavailable'}`;
+          break;
+        }
+
+        case 'quarterly_analysis': {
+          const quarters = financials?.quarterlyHistory ?? [];
+          if (quarters.length === 0) {
+            content = '### Quarterly Analysis\n\nQuarterly statements are unavailable.';
+          } else {
+            const lines = quarters.slice(0, 6).map((quarter, index) => {
+              const prev = quarters[index + 1];
+              const yoy = quarters[index + 4];
+              return `- ${quarter.periodEndDate}: revenue ${quarter.income.totalRevenue ?? 'unavailable'}; prior quarter ${prev?.income.totalRevenue ?? 'unavailable'}; year-ago ${yoy?.income.totalRevenue ?? 'unavailable'}`;
+            });
+            content = `### Quarterly QoQ / YoY Review\n\n${lines.join('\n')}\n\nSegment performance is unavailable and is not estimated.`;
+          }
+          break;
+        }
+
+        case 'profitability_analysis': {
+          content = `### Profitability Analysis\n\n` +
+            `- Operating margin: ${financials?.profitability.operatingMargin.value ?? 'unavailable'}\n` +
+            `- Net margin: ${financials?.profitability.netMargin.value ?? 'unavailable'}\n` +
+            `- ROE: ${financials?.profitability.returnOnEquity.value ?? 'unavailable'}`;
+          break;
+        }
+
+        case 'growth_analysis': {
+          content = `### Growth Analysis\n\n` +
+            `- Revenue growth YoY: ${financials?.growth.revenueGrowthYoY.value ?? 'unavailable'}\n` +
+            `- Net income growth YoY: ${financials?.growth.netIncomeGrowthYoY.value ?? 'unavailable'}\n` +
+            `- EPS growth YoY: ${financials?.growth.epsGrowthYoY.value ?? 'unavailable'}`;
+          break;
+        }
+
+        case 'valuation_analysis': {
+          content = `### Valuation Multiples\n\n` +
+            `- Trailing P/E: ${financials?.valuation.peRatio.value ?? 'unavailable'}\n` +
+            `- P/B: ${financials?.valuation.priceToBook.value ?? 'unavailable'}\n` +
+            `- EV/EBITDA: ${financials?.valuation.evToEbitda.value ?? 'unavailable'}\n` +
+            `DCF / intrinsic value is included only when a Valuation Studio result exists.`;
+          break;
+        }
+
+        case 'bull_bear_analysis': {
+          const bullLines =
+            bullBear?.bull.map((item) => {
+              const argument = typeof item === 'string' ? item : String(item.argument ?? '');
+              const metric = typeof item === 'string' ? '' : ` (${String(item.metric ?? 'metric')}: ${String(item.value ?? 'unavailable')}, period ${String(item.period ?? 'unavailable')})`;
+              return `- ${argument}${metric}`;
+            }) ?? [];
+          const bearLines =
+            bullBear?.bear.map((item) => {
+              const argument = typeof item === 'string' ? item : String(item.argument ?? '');
+              const metric = typeof item === 'string' ? '' : ` (${String(item.metric ?? 'metric')}: ${String(item.value ?? 'unavailable')}, period ${String(item.period ?? 'unavailable')})`;
+              return `- ${argument}${metric}`;
+            }) ?? [];
+          content =
+            `### Bull and Bear Evidence\n\n` +
+            `**Bull**\n${bullLines.length > 0 ? bullLines.join('\n') : 'No bull arguments were supported by available evidence.'}\n\n` +
+            `**Bear**\n${bearLines.length > 0 ? bearLines.join('\n') : 'No bear arguments were supported by available evidence.'}\n\n` +
+            `${(bullBear?.limitations ?? ['Bull/bear evidence is unavailable.']).join(' ')}`;
+          structuredData = bullBear ?? { bull: [], bear: [], limitations: ['Bull/bear evidence is unavailable.'] };
+          break;
+        }
+
+        case 'red_flag_review': {
+          const flagLines =
+            riskSummary?.flags.map(
+              (flag) =>
+                `- ${flag.ruleId} · ${flag.title} · ${flag.status} · ${flag.severity} · period ${flag.period ?? 'unavailable'} · ${flag.explanation}`,
+            ) ?? [];
+          content =
+            `### Deterministic Red Flags\n\n` +
+            `${flagLines.length > 0 ? flagLines.join('\n') : 'Red-flag evaluation is unavailable.'}\n\n` +
+            `Shareholding and pledge rules remain unavailable without a licensed feed. AI does not declare fraud.`;
+          structuredData = riskSummary ?? { flags: [], limitations: ['Red-flag evaluation is unavailable.'] };
           break;
         }
 

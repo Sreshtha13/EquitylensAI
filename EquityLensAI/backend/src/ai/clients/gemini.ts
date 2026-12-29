@@ -82,7 +82,7 @@ export class GeminiClient implements AiClient {
           contents: input.prompt,
           config: {
             systemInstruction: input.systemInstruction,
-            maxOutputTokens: env.GEMINI_MAX_OUTPUT_TOKENS,
+            maxOutputTokens: input.maxOutputTokens ?? env.GEMINI_MAX_OUTPUT_TOKENS,
             temperature: 0.1,
             responseMimeType: 'application/json',
             responseJsonSchema: input.responseJsonSchema,
@@ -113,6 +113,14 @@ export class GeminiClient implements AiClient {
           'ai_provider_request_completed',
         );
 
+        const { metricsService } = await import('../../services/metricsService.js');
+        metricsService.recordAiCall(
+          true,
+          Date.now() - startedAt,
+          response.usageMetadata?.promptTokenCount ?? 0,
+          response.usageMetadata?.candidatesTokenCount ?? 0,
+        );
+
         return {
           text,
           model: env.GEMINI_MODEL,
@@ -121,6 +129,8 @@ export class GeminiClient implements AiClient {
         };
       } catch (error) {
         if (error instanceof AppError) {
+          const { metricsService } = await import('../../services/metricsService.js');
+          metricsService.recordAiCall(false, Date.now() - startedAt);
           throw error;
         }
 

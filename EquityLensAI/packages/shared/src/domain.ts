@@ -128,14 +128,44 @@ export type IndexSnapshot = {
 };
 
 /** Market overview — only verified data, unsupported fields omitted */
+export type MarketBreadth = {
+  universe: string;
+  advances: number | null;
+  declines: number | null;
+  unchanged: number | null;
+  advanceDeclineRatio: number | null;
+  weekHighs52: number | null;
+  weekLows52: number | null;
+  status: 'available' | 'unavailable';
+  asOf: string | null;
+};
+
+export type MarketLeader = {
+  symbol: string;
+  exchange: string;
+  name: string | null;
+  changePercent: number | null;
+  volume: number | null;
+  lastPrice: number | null;
+  freshness: DataFreshness;
+};
+
 export type MarketOverview = {
   market: Market;
   indices: IndexSnapshot[];
-  /**
-   * Gainers/losers are NOT included in Phase 2.
-   * Angel One does not provide a reliable universe-wide feed.
-   * Included fields represent what the provider actually supports.
-   */
+  breadth?: MarketBreadth;
+  sectorPerformance?: Array<{ sector: string; changePercent: number | null; status: string }>;
+  gainers?: MarketLeader[];
+  losers?: MarketLeader[];
+  volumeLeaders?: MarketLeader[];
+  institutionalActivity?: {
+    status: 'available' | 'unavailable';
+    reportingDate: string | null;
+    fiiNetInr: number | null;
+    diiNetInr: number | null;
+    note: string;
+  };
+  upcomingEarnings?: Array<{ symbol: string; exchange: string; eventDate: string; title: string }>;
   retrievedAt: string;
   source: string;
   freshness: DataFreshness;
@@ -784,6 +814,8 @@ export const ALERT_TYPES = [
   'financial_metric',
   'announcement',
   'news',
+  'corporate_event',
+  'watchlist_metric',
 ] as const;
 export type AlertType = (typeof ALERT_TYPES)[number];
 
@@ -851,13 +883,26 @@ export type NewsAlertConfig = {
   keywords?: string[] | undefined;
 };
 
+export type CorporateEventAlertConfig = {
+  eventTypes?: string[] | undefined;
+  daysBefore?: number | undefined;
+};
+
+export type WatchlistMetricAlertConfig = {
+  metric: 'pe_ratio' | 'market_cap';
+  operator: ComparisonOperator;
+  thresholdValue: number;
+};
+
 export type AlertRuleConfig =
   | ({ type: 'price' } & PriceAlertConfig)
   | ({ type: 'percentage_change' } & PercentageChangeAlertConfig)
   | ({ type: 'volume' } & VolumeAlertConfig)
   | ({ type: 'financial_metric' } & FinancialMetricAlertConfig)
   | ({ type: 'announcement' } & AnnouncementAlertConfig)
-  | ({ type: 'news' } & NewsAlertConfig);
+  | ({ type: 'news' } & NewsAlertConfig)
+  | ({ type: 'corporate_event' } & CorporateEventAlertConfig)
+  | ({ type: 'watchlist_metric' } & WatchlistMetricAlertConfig);
 
 export type AlertRule = {
   id: string;
@@ -901,6 +946,8 @@ export const NOTIFICATION_CATEGORIES = [
   'financial_alert',
   'announcement_alert',
   'news_alert',
+  'corporate_event_alert',
+  'watchlist_alert',
   'system',
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
@@ -963,6 +1010,15 @@ export type Portfolio = {
   updatedAt: string;
 };
 
+export const PORTFOLIO_INSTRUMENT_KINDS = [
+  'equity',
+  'etf',
+  'mutual_fund',
+  'cash',
+  'other',
+] as const;
+export type PortfolioInstrumentKind = (typeof PORTFOLIO_INSTRUMENT_KINDS)[number];
+
 export type PortfolioTransaction = {
   id: string;
   portfolioId: string;
@@ -980,6 +1036,10 @@ export type PortfolioTransaction = {
   notes?: string | null;
   splitRatio?: number | null;
   externalReference?: string | null;
+  brokerAccountId?: string | null;
+  instrumentKind?: PortfolioInstrumentKind;
+  transactionSource?: 'manual' | 'import' | 'broker_feed';
+  metadata?: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
 };
@@ -1057,6 +1117,7 @@ export type PortfolioAllocation = {
   concentration: {
     topHoldingWeight: number | null;
     top5HoldingsWeight: number | null;
+    top10HoldingsWeight?: number | null;
     totalHoldings: number;
   };
   sectorCoveragePercent: number;
@@ -1104,6 +1165,149 @@ export type PortfolioSnapshot = {
   unrealizedPnL: number;
   currency: SupportedCurrency;
   coveragePercent: number;
+  createdAt: string;
+};
+
+export type PortfolioXirrResult = {
+  portfolioId: string;
+  status: 'ok' | 'insufficient_flows' | 'non_converged' | 'invalid_flows';
+  xirrPercent: number | null;
+  cashFlowCount: number;
+  firstFlowDate: string | null;
+  lastFlowDate: string | null;
+  terminalValueIncluded: boolean;
+  calculationDate: string;
+  message?: string;
+};
+
+export type PortfolioTwrResult = {
+  portfolioId: string;
+  timeRange: PortfolioPerformanceRange;
+  status: 'ok' | 'insufficient_data' | 'partial';
+  twrPercent: number | null;
+  linkedPeriodCount: number;
+  coveragePercent: number;
+  calculationNotes: string[];
+};
+
+export type BrokerAccount = {
+  id: string;
+  userId: string;
+  portfolioId: string;
+  brokerName: string;
+  accountLabel: string | null;
+  accountNumberMasked: string | null;
+  isPrimary: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type DividendEvent = {
+  id: string;
+  instrumentId: string | null;
+  symbol: string;
+  exchange: string;
+  status: 'announced' | 'ex_dividend' | 'payable' | 'received' | 'cancelled';
+  dividendPerShare: number | null;
+  exDate: string | null;
+  recordDate: string | null;
+  paymentDate: string | null;
+  currency: string;
+  sourceProvider: string;
+  sourceReference: string | null;
+  ingestedAt: string;
+};
+
+export type DividendReceipt = {
+  id: string;
+  userId: string;
+  portfolioId: string;
+  transactionId: string | null;
+  dividendEventId: string | null;
+  symbol: string;
+  exchange: string;
+  quantityEligible: number;
+  amountReceived: number;
+  receivedDate: string;
+  currency: string;
+  createdAt: string;
+};
+
+export type TaxRuleVersion = {
+  id: string;
+  versionCode: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  rules: Record<string, unknown>;
+  createdAt: string;
+};
+
+export const INVESTMENT_EVENT_TYPES = [
+  'earnings',
+  'quarterly_results',
+  'dividend',
+  'bonus_issue',
+  'stock_split',
+  'rights_issue',
+  'buyback',
+  'merger',
+  'demerger',
+  'agm',
+  'egm',
+  'record_date',
+  'ex_date',
+  'other',
+] as const;
+export type InvestmentEventType = (typeof INVESTMENT_EVENT_TYPES)[number];
+
+export type InvestmentEvent = {
+  id: string;
+  instrumentId: string | null;
+  symbol: string;
+  exchange: string;
+  eventType: InvestmentEventType;
+  title: string;
+  description: string | null;
+  eventDate: string;
+  eventDateConfirmed: boolean;
+  eventStatus: 'scheduled' | 'completed' | 'cancelled' | 'estimated';
+  sourceProvider: string;
+  sourceReference: string | null;
+  verificationStatus: 'verified' | 'unverified' | 'provider';
+  timezone: string;
+  ingestedAt: string;
+  updatedAt: string;
+};
+
+export type EventSubscription = {
+  id: string;
+  userId: string;
+  symbol: string;
+  exchange: string;
+  eventTypes: InvestmentEventType[];
+  enabled: boolean;
+  createdAt: string;
+};
+
+export type EventReminder = {
+  id: string;
+  userId: string;
+  eventId: string;
+  remindAt: string;
+  delivered: boolean;
+  createdAt: string;
+};
+
+export type PortfolioImportBatch = {
+  id: string;
+  userId: string;
+  portfolioId: string;
+  brokerAccountId: string | null;
+  status: 'preview' | 'committed' | 'failed' | 'reconciled';
+  fileName: string | null;
+  totalRows: number;
+  validRows: number;
+  reconciliation: Record<string, unknown>;
   createdAt: string;
 };
 
@@ -1453,9 +1657,18 @@ export const REPORT_SECTION_TYPES = [
   'company_profile',
   'market_overview',
   'financial_analysis',
+  'income_statement_review',
+  'balance_sheet_review',
+  'cash_flow_review',
+  'quarterly_analysis',
+  'profitability_analysis',
+  'growth_analysis',
+  'valuation_analysis',
   'comparative_analysis',
   'news_and_developments',
+  'bull_bear_analysis',
   'risks_and_uncertainties',
+  'red_flag_review',
   'research_notes',
   'conclusion_open_questions',
   'sources_and_methodology',
@@ -1600,6 +1813,195 @@ export type RefreshReportDiff = {
   };
   affectedSections: ReportSectionType[];
   disclaimer: string;
+};
+
+// ─── Phase 4: Copilot, Red Flags, Valuation Studio ──
+
+export const COPILOT_INTENTS = [
+  'COMPANY',
+  'FINANCIALS',
+  'NEWS',
+  'VALUATION',
+  'PEER_ANALYSIS',
+  'ANNUAL_REPORTS',
+  'QUARTERLY_RESULTS',
+  'RISK_ANALYSIS',
+  'GENERAL_RESEARCH',
+] as const;
+export type CopilotIntent = (typeof COPILOT_INTENTS)[number];
+
+export type CopilotEvidenceItem = {
+  id: string;
+  type: string;
+  metric: string;
+  value: number | string | null;
+  unit: string | null;
+  period: string | null;
+  source: string;
+  timestamp: string | null;
+};
+
+export type ResearchSession = {
+  id: string;
+  userId: string;
+  symbol: string;
+  exchange: string;
+  title: string;
+  researchProjectId: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ResearchMessage = {
+  id: string;
+  sessionId: string;
+  userId: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  intent: CopilotIntent | null;
+  model: string | null;
+  modelVersion: string | null;
+  evidenceIds: string[];
+  createdAt: string;
+};
+
+export type CopilotTurnResponse = {
+  session: ResearchSession;
+  userMessage: ResearchMessage;
+  assistantMessage: ResearchMessage;
+  intent: CopilotIntent;
+  answer: string;
+  evidence: CopilotEvidenceItem[];
+  limitations: string[];
+  suggestedFollowUps: string[];
+  disclaimer: string;
+};
+
+export type DocumentUpload = {
+  id: string;
+  userId: string;
+  symbol: string | null;
+  exchange: string | null;
+  originalFilename: string;
+  mimeType: string;
+  byteSize: number;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type DocumentExtraction = {
+  id: string;
+  documentId: string;
+  extractedText: string | null;
+  pageCount: number | null;
+  identifiedCompany: string | null;
+  identifiedFiscalYear: string | null;
+  identifiedPeriod: string | null;
+  identificationStatus: 'identified' | 'unidentified';
+  tablesStatus: 'extracted' | 'unavailable';
+  analysis: Record<string, unknown> | null;
+  createdAt: string;
+};
+
+export type RedFlagSeverity = 'info' | 'watch' | 'elevated' | 'critical' | 'unavailable';
+export type RedFlagStatus = 'active' | 'resolved' | 'unavailable' | 'skipped';
+
+export type RedFlag = {
+  id: string;
+  symbol: string;
+  exchange: string;
+  ruleId: string;
+  ruleVersion: string;
+  period: string | null;
+  severity: RedFlagSeverity;
+  status: RedFlagStatus;
+  title: string;
+  explanation: string;
+  inputs: Record<string, unknown>;
+  evidence: Array<Record<string, unknown>>;
+  firstDetectedAt: string;
+  lastEvaluatedAt: string;
+  resolvedAt: string | null;
+};
+
+export type RedFlagSummary = {
+  symbol: string;
+  exchange: string;
+  activeCount: number;
+  unavailableCount: number;
+  highestSeverity: RedFlagSeverity | null;
+  flags: RedFlag[];
+  evaluatedAt: string | null;
+};
+
+export type ValuationMethod = 'dcf' | 'pe' | 'pb' | 'ev_ebitda' | 'peers';
+
+export type ValuationFinancialInputs = {
+  symbol: string;
+  exchange: string;
+  statementCurrency: string;
+  listingCurrency: string | null;
+  mixedCurrency: boolean;
+  periodEndDate: string | null;
+  source: string;
+  revenue: number | null;
+  ebit: number | null;
+  ebitda: number | null;
+  taxExpense: number | null;
+  incomeBeforeTax: number | null;
+  depreciationAmortization: number | null;
+  capex: number | null;
+  workingCapitalChange: number | null;
+  cash: number | null;
+  shortTermDebt: number | null;
+  longTermDebt: number | null;
+  netDebt: number | null;
+  sharesOutstanding: number | null;
+  eps: number | null;
+  bookValue: number | null;
+  bookValuePerShare: number | null;
+  freeCashFlow: number | null;
+  trailingPe: number | null;
+  trailingPb: number | null;
+  trailingEvEbitda: number | null;
+  limitations: string[];
+};
+
+export type ValuationModel = {
+  id: string;
+  userId: string;
+  symbol: string;
+  exchange: string;
+  name: string;
+  method: ValuationMethod;
+  engineVersion: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type DcfAssumptions = {
+  forecastYears: number;
+  revenueGrowth: number;
+  ebitMargin: number;
+  taxRate: number;
+  daPercentOfRevenue: number | null;
+  capexPercentOfRevenue: number | null;
+  nwcPercentOfRevenue: number | null;
+  wacc: number;
+  terminalGrowth: number;
+};
+
+export type ValuationCalculationResult = {
+  method: ValuationMethod;
+  engineVersion: string;
+  available: boolean;
+  currency: string | null;
+  enterpriseValue: number | null;
+  equityValue: number | null;
+  perShareValue: number | null;
+  details: Record<string, unknown>;
+  limitations: string[];
 };
 
 

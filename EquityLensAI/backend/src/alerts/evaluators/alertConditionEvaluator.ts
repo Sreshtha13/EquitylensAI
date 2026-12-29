@@ -56,6 +56,16 @@ export class AlertConditionEvaluator {
       case 'news':
         return this.evaluateNews(rule, context.news, context.watchlistSymbols, now);
 
+      case 'corporate_event':
+        return {
+          triggered: false,
+          skipped: true,
+          reason: 'Corporate event alerts require calendar event batch during evaluation (Phase 5 partial)',
+        };
+
+      case 'watchlist_metric':
+        return this.evaluateFinancialMetric(rule, context.financials, now);
+
       default:
         return {
           triggered: false,

@@ -10,6 +10,7 @@ GEMINI_API_KEY=
 GEMINI_MODEL=gemini-3.5-flash
 GEMINI_TIMEOUT_MS=30000
 GEMINI_MAX_OUTPUT_TOKENS=1024
+COPILOT_MAX_OUTPUT_TOKENS=2048
 GEMINI_MAX_RETRIES=2
 AI_RESEARCH_ENABLED=false
 AI_RESEARCH_RATE_LIMIT=5
@@ -43,7 +44,7 @@ Intent classification selects relevant evidence for general financial research, 
 
 Financial statements and calculated metrics retain their source, period, currency/unit, retrieved timestamp, and freshness. A metric unavailable from the calculation service remains `null` and is listed in `missingData`, never converted to zero. Historical performance uses supported daily market candles; where adjusted closes are absent, the result is labelled as unadjusted price change and corporate-action limitations are disclosed. Comparison output is restricted when currencies or reporting dates are incompatible; no conversion, categorical superiority claim, or ranking is provided.
 
-The platform currently does not identify consolidated versus standalone financial reporting scope in the provider contract. News, industry context, company events, and management statements are not verified evidence and are not used. Requests dependent on unsupported information must be answered as a limitation, not as a factual assertion.
+The platform currently does not identify consolidated versus standalone financial reporting scope in the provider contract. When a question asks about news, announcements, or disclosures, the context builder retrieves those items and they may be cited with source and date. Industry context, management statements, and unverified commentary remain unavailable and are not treated as facts. Authenticated multi-turn sessions live under `/api/v1/copilot` and do not replace `POST /api/v1/ai/research`. Copilot answers may cite a current quote separately from historical statements. DCF or intrinsic value is supported only when a signed-in user has a saved or calculated Valuation Studio result. Financial explanations use actual values, history, source, and period, and omit peer comparisons when currencies or periods do not match.
 
 ## Prompt, schema, and evidence safeguards
 
@@ -71,4 +72,5 @@ The ordinary test suite uses deterministic test doubles and makes no live Gemini
 - Provider financial reports do not expose consolidated/standalone scope in the current data contract.
 - The AI rate limiter is local to one API process; use a shared gateway limiter for clustered production deployments.
 - Evidence completeness and semantic citations are bounded but do not establish factual correctness of every qualitative interpretation.
-- News, transcript, earnings-call, industry research, persistent chat history, natural-language screening, watchlists, portfolios, alerts, and trading are out of scope for Phase 4.
+- Transcripts, earnings-call audio, licensed shareholding/pledge feeds, and segment financials remain unavailable.
+- See `docs/phase4-limitations.md` for copilot, red-flag, and Valuation Studio limits.

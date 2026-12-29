@@ -6,6 +6,28 @@ import { InstrumentSearch } from '@/components/market/InstrumentSearch';
 import { QuoteCard } from '@/components/market/QuoteCard';
 import { HistoricalCandles } from '@/components/market/HistoricalCandles';
 import type { InstrumentSummary } from '@/types';
+import { useMarketOverview } from '@/hooks/useMarket';
+
+function MarketIntelligenceExtras() {
+  const { data: overview } = useMarketOverview('nse');
+  if (!overview) return null;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-4 text-sm text-slate-300">
+        <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">Market breadth</h3>
+        <p className="mt-2">
+          {overview.breadth?.status === 'available'
+            ? `Advances ${overview.breadth.advances} / Declines ${overview.breadth.declines}`
+            : `Breadth unavailable — ${overview.breadth?.universe ?? 'provider subset not loaded'}`}
+        </p>
+      </div>
+      <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-4 text-sm text-slate-300">
+        <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">Institutional flows</h3>
+        <p className="mt-2 text-xs text-slate-400">{overview.institutionalActivity?.note}</p>
+      </div>
+    </div>
+  );
+}
 
 export default function MarketPage() {
   const [selectedStock, setSelectedStock] = useState<{ symbol: string; exchange?: string }>({
@@ -40,6 +62,7 @@ export default function MarketPage() {
 
       {/* Market Overview Ticker */}
       <MarketOverviewBar />
+      <MarketIntelligenceExtras />
 
       {/* Search Section */}
       <div className="flex flex-col gap-2">

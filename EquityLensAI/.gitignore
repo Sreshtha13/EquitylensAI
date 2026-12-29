@@ -31,3 +31,7 @@ tmp/
 
 # Local Supabase CLI metadata
 supabase/.temp/
+
+# Private document uploads
+backend/.uploads/
+.uploads/

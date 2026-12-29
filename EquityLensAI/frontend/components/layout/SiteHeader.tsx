@@ -33,11 +33,15 @@ export function SiteHeader() {
   const navLinks = [
     { href: '/stocks', label: 'Stocks' },
     { href: '/market', label: 'Markets' },
+    { href: '/calendar', label: 'Calendar' },
     { href: '/news', label: 'News' },
     { href: '/announcements', label: 'Announcements' },
     { href: '/screener', label: 'Screener' },
     { href: '/compare', label: 'Compare' },
     { href: '/research', label: 'Research' },
+    { href: '/copilot', label: 'Copilot' },
+    { href: '/risk', label: 'Risk' },
+    { href: '/valuation', label: 'Valuation' },
     ...(isAuthenticated
       ? [
           { href: '/portfolio', label: 'Portfolio' },

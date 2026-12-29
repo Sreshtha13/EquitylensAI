@@ -242,7 +242,15 @@ export const researchJsonSchema = {
 export const evidenceSchema = z
   .object({
     id: z.string().min(1).max(100),
-    type: z.enum(['statement', 'metric', 'health_score', 'market_quote', 'market_history']),
+    type: z.enum([
+      'statement',
+      'metric',
+      'health_score',
+      'market_quote',
+      'market_history',
+      'news',
+      'announcement',
+    ]),
     metric: z.string().min(1).max(100),
     value: z.union([z.number().finite(), z.string().max(100), z.null()]),
     unit: z.string().max(30).nullable(),

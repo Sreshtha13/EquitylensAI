@@ -33,6 +33,10 @@ export interface PortfolioTransactionDbRow {
   notes: string | null;
   split_ratio: string | number | null;
   external_reference: string | null;
+  broker_account_id?: string | null;
+  instrument_kind?: string;
+  transaction_source?: string;
+  metadata?: Record<string, unknown>;
   created_at: string;
   updated_at: string;
 }

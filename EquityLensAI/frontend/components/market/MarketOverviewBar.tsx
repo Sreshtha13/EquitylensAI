@@ -14,11 +14,18 @@ export function MarketOverviewBar() {
       {/* Top Header & Market Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/5 pb-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-3 w-3 items-center justify-center">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
-            </span>
+          <div className="flex h-3 w-3 items-center justify-center" title={overview?.freshness ?? 'loading'}>
+            <span
+              className={`relative inline-flex h-2.5 w-2.5 rounded-full ${
+                overview?.freshness === 'live'
+                  ? 'bg-emerald-500'
+                  : overview?.freshness === 'delayed' || overview?.freshness === 'eod'
+                    ? 'bg-amber-400'
+                    : overview?.freshness === 'stale'
+                      ? 'bg-rose-400'
+                      : 'bg-slate-500'
+              }`}
+            />
           </div>
           <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
             Market Intelligence

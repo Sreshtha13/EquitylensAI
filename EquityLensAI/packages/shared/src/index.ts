@@ -103,6 +103,20 @@ export type {
   PortfolioPerformancePoint,
   PortfolioPerformance,
   PortfolioSnapshot,
+  PortfolioXirrResult,
+  PortfolioTwrResult,
+  BrokerAccount,
+  DividendEvent,
+  DividendReceipt,
+  TaxRuleVersion,
+  InvestmentEvent,
+  InvestmentEventType,
+  EventSubscription,
+  EventReminder,
+  PortfolioImportBatch,
+  PortfolioInstrumentKind,
+  MarketBreadth,
+  MarketLeader,
   // Phase 11
   ScreenerMetricDomain,
   ScreenerMetric,
@@ -147,6 +161,22 @@ export type {
   ResearchProject,
   ReportTemplateDefinition,
   RefreshReportDiff,
+  CopilotIntent,
+  CopilotEvidenceItem,
+  ResearchSession,
+  ResearchMessage,
+  CopilotTurnResponse,
+  DocumentUpload,
+  DocumentExtraction,
+  RedFlagSeverity,
+  RedFlagStatus,
+  RedFlag,
+  RedFlagSummary,
+  ValuationMethod,
+  ValuationFinancialInputs,
+  ValuationModel,
+  DcfAssumptions,
+  ValuationCalculationResult,
 } from './domain.js';
 export {
   SUPPORTED_EXCHANGES,
@@ -170,6 +200,8 @@ export {
   // Phase 10
   PORTFOLIO_TRANSACTION_TYPES,
   PORTFOLIO_PERFORMANCE_RANGES,
+  PORTFOLIO_INSTRUMENT_KINDS,
+  INVESTMENT_EVENT_TYPES,
   // Phase 11
   SCREENER_METRIC_DOMAINS,
   SCREENER_SUPPORTED_METRICS,
@@ -181,6 +213,7 @@ export {
   REPORT_SECTION_TYPES,
   NOTE_TAGS,
   EVIDENCE_TYPES,
+  COPILOT_INTENTS,
 } from './domain.js';
 
 

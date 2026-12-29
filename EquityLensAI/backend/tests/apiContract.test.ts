@@ -60,6 +60,8 @@ describe('OpenAPI contract drift', () => {
       '/api/v1/favorites',
       '/api/v1/portfolios',
       '/api/v1/research',
+      '/api/v1/copilot',
+      '/api/v1/valuation/models',
       '/api/v1/notifications',
     ];
     for (const [routePath, methods] of Object.entries(openApiSpec.paths)) {

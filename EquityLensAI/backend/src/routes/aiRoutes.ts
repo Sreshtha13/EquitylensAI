@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { runResearch, researchRequestSchema } from '../ai/research/index.js';
 import { AppError } from '../utils/appError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { attachOptionalAuth } from '../middleware/requireAuth.js';
 import { aiRateLimit } from '../middleware/aiRateLimit.js';
 import { validate } from '../middleware/validate.js';
 import { sendSuccess } from '../utils/response.js';
@@ -26,6 +27,7 @@ aiRouter.post(
 
 aiRouter.post(
   '/research',
+  asyncHandler(attachOptionalAuth),
   aiRateLimit,
   (req, _res, next) => {
     if (Buffer.byteLength(JSON.stringify(req.body ?? {}), 'utf8') > 8192) {
@@ -36,7 +38,7 @@ aiRouter.post(
   },
   validate({ body: researchRequestSchema }),
   asyncHandler(async (req, res) => {
-    const research = await runResearch(req.body, req.requestId);
+    const research = await runResearch(req.body, req.requestId, undefined, req.user?.id);
     sendSuccess(res, research);
   }),
 );

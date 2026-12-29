@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
+import { marketIntelligenceService } from '../market/marketIntelligenceService.js';
 import { marketService } from '../market/marketService.js';
 import { getBenchmarkHistory } from '../market/benchmarkHistoryService.js';
 import { sendSuccess } from '../utils/response.js';
@@ -11,7 +12,7 @@ export async function getMarketOverview(
 ): Promise<void> {
   try {
     const market = (req.query.market as Market) || 'nse';
-    const overview = await marketService.getMarketOverview(market);
+    const overview = await marketIntelligenceService.getEnrichedOverview(market);
     sendSuccess(res, overview);
   } catch (err) {
     next(err);

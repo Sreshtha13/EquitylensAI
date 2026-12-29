@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
@@ -16,6 +16,7 @@ import { PortfolioSummaryCard } from '@/components/portfolio/PortfolioSummaryCar
 import { HoldingsTable } from '@/components/portfolio/HoldingsTable';
 import { TransactionHistoryTable } from '@/components/portfolio/TransactionHistoryTable';
 import { PortfolioPerformanceChart } from '@/components/portfolio/PortfolioPerformanceChart';
+import { PortfolioIntelligencePanel } from '@/components/portfolio/PortfolioIntelligencePanel';
 import { PortfolioAllocationSection } from '@/components/portfolio/PortfolioAllocationSection';
 import { TransactionModal } from '@/components/portfolio/TransactionModal';
 import { ImportExportModal } from '@/components/portfolio/ImportExportModal';
@@ -24,12 +25,14 @@ import type {
   PortfolioHolding,
   PortfolioTransaction,
 } from '@equitylensai/shared';
+import { getRiskSummary } from '@/services/api/phase4';
+import type { RedFlagSummary } from '@equitylensai/shared';
 
 type PortfolioDetailPageProps = {
   params: Promise<{ portfolioId: string }>;
 };
 
-type DetailTab = 'holdings' | 'ledger' | 'performance' | 'allocation';
+type DetailTab = 'holdings' | 'ledger' | 'performance' | 'allocation' | 'intelligence';
 
 export default function PortfolioDetailPage({ params }: PortfolioDetailPageProps) {
   const { portfolioId } = use(params);
@@ -44,6 +47,7 @@ export default function PortfolioDetailPage({ params }: PortfolioDetailPageProps
   const [importExportModalOpen, setImportExportModalOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<PortfolioTransaction | null>(null);
   const [selectedStockForTrade, setSelectedStockForTrade] = useState<PortfolioHolding | null>(null);
+  const [holdingFlags, setHoldingFlags] = useState<Record<string, RedFlagSummary | null>>({});
 
   const { data: portfolio, isLoading: isLoadingPortfolio, error: portfolioError } =
     usePortfolio(portfolioId);
@@ -57,6 +61,29 @@ export default function PortfolioDetailPage({ params }: PortfolioDetailPageProps
     usePortfolioPerformance(portfolioId, timeRange);
 
   const deletePortfolioMutation = useDeletePortfolio();
+
+  useEffect(() => {
+    const holdings = holdingsData?.holdings ?? [];
+    if (holdings.length === 0) return;
+    let cancelled = false;
+    void Promise.all(
+      holdings.map(async (holding) => {
+        try {
+          const summary = await getRiskSummary(`${holding.exchange}:${holding.symbol}`);
+          return [holding.symbol, summary] as const;
+        } catch {
+          return [holding.symbol, null] as const;
+        }
+      }),
+    ).then((entries) => {
+      if (!cancelled) {
+        setHoldingFlags(Object.fromEntries(entries));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [holdingsData]);
 
   if (isLoadingAuth || isLoadingPortfolio) {
     return (
@@ -100,6 +127,7 @@ export default function PortfolioDetailPage({ params }: PortfolioDetailPageProps
     { id: 'ledger', label: 'Transaction Ledger', badge: transactionsData?.total },
     { id: 'performance', label: 'Performance & Benchmark' },
     { id: 'allocation', label: 'Asset & Sector Allocation' },
+    { id: 'intelligence', label: 'XIRR, Tax & Risk' },
   ];
 
   return (
@@ -200,16 +228,31 @@ export default function PortfolioDetailPage({ params }: PortfolioDetailPageProps
       <div className="flex flex-col gap-6">
         {/* TAB: HOLDINGS */}
         {activeTab === 'holdings' && (
-          <HoldingsTable
-            holdings={holdingsData?.holdings || []}
-            baseCurrency={portfolio.baseCurrency}
-            isLoading={isLoadingHoldings}
-            onTradeStock={(h) => {
-              setSelectedStockForTrade(h);
-              setEditingTransaction(null);
-              setTxModalOpen(true);
-            }}
-          />
+          <>
+            <HoldingsTable
+              holdings={holdingsData?.holdings || []}
+              baseCurrency={portfolio.baseCurrency}
+              isLoading={isLoadingHoldings}
+              onTradeStock={(h) => {
+                setSelectedStockForTrade(h);
+                setEditingTransaction(null);
+                setTxModalOpen(true);
+              }}
+            />
+            <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-4">
+              <h3 className="text-sm font-semibold text-white">Holding red flags</h3>
+              <ul className="mt-2 space-y-1 text-xs text-slate-300">
+                {(holdingsData?.holdings ?? []).map((holding) => {
+                  const summary = holdingFlags[holding.symbol];
+                  return (
+                    <li key={`${holding.exchange}:${holding.symbol}`}>
+                      {holding.symbol}: {summary ? `${summary.activeCount} active` : 'unavailable'}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </>
         )}
 
         {/* TAB: LEDGER HISTORY */}
@@ -243,6 +286,10 @@ export default function PortfolioDetailPage({ params }: PortfolioDetailPageProps
             baseCurrency={portfolio.baseCurrency}
             isLoading={isLoadingAllocation}
           />
+        )}
+
+        {activeTab === 'intelligence' && (
+          <PortfolioIntelligencePanel portfolioId={portfolioId} />
         )}
       </div>
 

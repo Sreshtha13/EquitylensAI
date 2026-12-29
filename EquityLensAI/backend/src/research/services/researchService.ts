@@ -19,6 +19,8 @@ import { reportAssemblyService } from './reportAssemblyService.js';
 import { reportAiService } from './reportAiService.js';
 import { exportService } from './exportService.js';
 import { instrumentRepository } from '../../market/instruments/repository.js';
+import { getEnv } from '../../config/index.js';
+import { assembledEvidenceIsUsable } from './reportEvidenceGate.js';
 import type {
   CreateProjectInput,
   UpdateProjectInput,
@@ -159,6 +161,23 @@ export class ResearchService {
       ...(input.researchQuestion ? { researchQuestion: input.researchQuestion } : {}),
     });
 
+    const env = getEnv();
+    let sections = assembled.sections;
+    const evidenceGate = assembledEvidenceIsUsable(assembled.sections, assembled.evidence);
+    if (env.AI_RESEARCH_ENABLED && env.GEMINI_API_KEY && evidenceGate.ok) {
+      try {
+        sections = await reportAiService.generateFullDraft({
+          symbol: project.symbol,
+          companyName: project.companyName,
+          sections: assembled.sections,
+          evidence: assembled.evidence,
+          ...(input.researchQuestion ? { researchQuestion: input.researchQuestion } : {}),
+        });
+      } catch {
+        sections = assembled.sections;
+      }
+    }
+
     const now = new Date().toISOString();
     const report: ResearchReport = {
       id: crypto.randomUUID(),
@@ -169,7 +188,7 @@ export class ResearchService {
       status: 'draft',
       schemaVersion: 1,
       version: 1,
-      sections: assembled.sections,
+      sections,
       evidence: assembled.evidence,
       notes: [],
       createdAt: now,

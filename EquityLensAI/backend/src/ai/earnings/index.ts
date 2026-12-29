@@ -1,11 +1,13 @@
 import { AppError } from '../../utils/appError.js';
+import { quarterlyProduct } from '../analysis/quarterlyAnalysis.js';
 
-export function analyzeEarnings(): Promise<never> {
-  return Promise.reject(
-    new AppError(
-      'AI_EARNINGS_NOT_IMPLEMENTED',
-      'Earnings analysis is not implemented in Phase 1',
-      501,
-    ),
-  );
+export async function analyzeEarnings(symbol?: string, exchange?: string) {
+  if (!symbol) {
+    throw new AppError(
+      'VALIDATION_ERROR',
+      'Symbol is required for quarterly earnings analysis.',
+      400,
+    );
+  }
+  return quarterlyProduct(symbol, exchange);
 }

@@ -199,6 +199,9 @@ The following groups are implemented and documented in OpenAPI:
 - Portfolios, holdings, transactions, import, and performance
 - Alerts and notifications
 - Research projects, notes, reports, versions, and exports
+- Copilot sessions at `/api/v1/copilot`, including document upload and analysis products
+- Deterministic red flags at `/api/v1/risk`
+- Valuation Studio models at `/api/v1/valuation`, including `PATCH /api/v1/valuation/models/:id` and snapshot reproduce
 - Financial analysis, statements, health score, and cache stats
 
 Validation failures return HTTP 400 with `VALIDATION_ERROR`. Missing or invalid Bearer tokens return HTTP 401. Cross-user access is rejected by backend ownership checks.

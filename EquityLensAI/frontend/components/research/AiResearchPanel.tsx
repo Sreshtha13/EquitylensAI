@@ -15,12 +15,40 @@ type AiResearchPanelProps = {
   exchange: string;
 };
 
+export function CitationChips({
+  evidenceIds,
+  evidence,
+}: {
+  evidenceIds: string[];
+  evidence: Array<{
+    id: string;
+    metric: string;
+    value: number | string | null;
+    unit?: string | null;
+    period?: string | null;
+    periodType?: string;
+    source: string;
+    freshness?: string;
+  }>;
+}) {
+  return <EvidenceRefs evidenceIds={evidenceIds} evidence={evidence as ResearchEvidence[]} />;
+}
+
 function EvidenceRefs({
   evidenceIds,
   evidence,
 }: {
   evidenceIds: string[];
-  evidence: ResearchEvidence[];
+  evidence: Array<{
+    id: string;
+    metric: string;
+    value: number | string | null;
+    unit?: string | null;
+    period?: string | null;
+    periodType?: string;
+    source: string;
+    freshness?: string;
+  }>;
 }) {
   const references = evidence.filter((item) => evidenceIds.includes(item.id));
   if (references.length === 0) {

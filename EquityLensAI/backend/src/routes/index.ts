@@ -13,9 +13,13 @@ import { announcementsRouter } from './announcementsRoutes.js';
 import { alertsRouter } from './alertsRoutes.js';
 import { notificationsRouter } from './notificationsRoutes.js';
 import { portfolioRouter } from './portfolioRoutes.js';
+import { calendarRouter } from './calendarRoutes.js';
 import { screenerRouter } from './screenerRoutes.js';
 import { compareRouter } from './compareRoutes.js';
 import { researchRouter } from './researchRoutes.js';
+import { copilotRouter } from './copilotRoutes.js';
+import { riskRouter } from './riskRoutes.js';
+import { valuationRouter } from './valuationRoutes.js';
 import { instrumentsRouter } from './instrumentsRoutes.js';
 import { dataRouter } from './dataRoutes.js';
 import { adminRouter } from './adminRoutes.js';
@@ -65,6 +69,13 @@ v1Router.get('/', (_req, res) => {
         exportCsv: 'GET /api/v1/portfolios/:portfolioId/transactions/export',
         previewImport: 'POST /api/v1/portfolios/:portfolioId/import/preview',
         confirmImport: 'POST /api/v1/portfolios/:portfolioId/import/confirm',
+        xirr: 'GET /api/v1/portfolios/:portfolioId/performance/xirr',
+        twr: 'GET /api/v1/portfolios/:portfolioId/performance/twr',
+        risk: 'GET /api/v1/portfolios/:portfolioId/risk',
+        capitalGains: 'GET /api/v1/portfolios/:portfolioId/tax/capital-gains',
+        dividends: 'GET /api/v1/portfolios/:portfolioId/dividends',
+        brokers: 'GET, POST /api/v1/portfolios/:portfolioId/brokers',
+        calendar: 'GET /api/v1/calendar/events',
       },
       screener: {
         run: 'POST /api/v1/screener/run',
@@ -168,6 +179,27 @@ v1Router.get('/', (_req, res) => {
         screenerInterpret: 'POST /api/v1/ai/screener/interpret',
         screenerExecute: 'POST /api/v1/ai/screener',
       },
+      copilot: {
+        sessions: 'GET, POST /api/v1/copilot/sessions',
+        sessionDetail: 'GET, DELETE /api/v1/copilot/sessions/:id',
+        messages: 'POST /api/v1/copilot/sessions/:id/messages',
+        documents: 'GET, POST /api/v1/copilot/documents',
+        explain: 'POST /api/v1/copilot/analysis/explain',
+        quarterly: 'POST /api/v1/copilot/analysis/quarterly',
+      },
+      risk: {
+        company: 'GET /api/v1/risk/company/:companyId',
+        history: 'GET /api/v1/risk/company/:companyId/history',
+        summary: 'GET /api/v1/risk/company/:companyId/summary',
+        flag: 'GET /api/v1/risk/flags/:flagId',
+        evaluate: 'POST /api/v1/risk/company/:companyId/evaluate',
+      },
+      valuation: {
+        inputs: 'GET /api/v1/valuation/company/:companyId/financial-inputs',
+        models: 'GET, POST /api/v1/valuation/models',
+        modelDetail: 'GET, PATCH, DELETE /api/v1/valuation/models/:id',
+        reproduce: 'POST /api/v1/valuation/models/:id/reproduce',
+      },
     },
   });
 });
@@ -177,7 +209,11 @@ v1Router.get('/metrics', getMetrics);
 v1Router.use('/auth', authRouter);
 v1Router.use('/users', userRouter);
 v1Router.use('/research', researchRouter);
+v1Router.use('/copilot', copilotRouter);
+v1Router.use('/risk', riskRouter);
+v1Router.use('/valuation', valuationRouter);
 v1Router.use('/portfolios', portfolioRouter);
+v1Router.use('/calendar', calendarRouter);
 v1Router.use('/screener', screenerRouter);
 v1Router.use('/compare', compareRouter);
 v1Router.use('/alerts', alertsRouter);

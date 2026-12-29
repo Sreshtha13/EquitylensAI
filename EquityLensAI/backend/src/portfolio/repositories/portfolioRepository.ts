@@ -5,6 +5,7 @@ import type {
   PortfolioTransaction,
   PortfolioSnapshot,
   SupportedExchange,
+  PortfolioInstrumentKind,
 } from '@equitylensai/shared';
 import type {
   PortfolioDbRow,
@@ -58,6 +59,10 @@ function mapTransactionRowToDomain(row: PortfolioTransactionDbRow): PortfolioTra
     notes: row.notes ?? null,
     splitRatio: row.split_ratio !== null ? Number(row.split_ratio) : null,
     externalReference: row.external_reference ?? null,
+    brokerAccountId: row.broker_account_id ?? null,
+    instrumentKind: (row.instrument_kind ?? 'equity') as PortfolioInstrumentKind,
+    transactionSource: (row.transaction_source ?? 'manual') as 'manual' | 'import' | 'broker_feed',
+    metadata: row.metadata ?? {},
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

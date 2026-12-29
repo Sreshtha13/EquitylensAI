@@ -28,6 +28,17 @@ import {
   exportTransactions,
   previewImport,
   confirmImport,
+  getPortfolioXirr,
+  getPortfolioTwr,
+  getPortfolioRisk,
+  getCapitalGains,
+  getTaxLots,
+  getDividendSummary,
+  getConsolidatedHoldings,
+  reconcilePortfolio,
+  listBrokerAccounts,
+  createBrokerAccount,
+  deleteBrokerAccount,
 } from '../controllers/portfolioController.js';
 
 export const portfolioRouter = Router();
@@ -47,6 +58,17 @@ portfolioRouter.get('/:portfolioId/holdings', asyncHandler(getHoldings));
 portfolioRouter.get('/:portfolioId/summary', asyncHandler(getSummary));
 portfolioRouter.get('/:portfolioId/allocation', asyncHandler(getAllocation));
 portfolioRouter.get('/:portfolioId/performance', asyncHandler(getPerformance));
+portfolioRouter.get('/:portfolioId/performance/xirr', asyncHandler(getPortfolioXirr));
+portfolioRouter.get('/:portfolioId/performance/twr', asyncHandler(getPortfolioTwr));
+portfolioRouter.get('/:portfolioId/risk', asyncHandler(getPortfolioRisk));
+portfolioRouter.get('/:portfolioId/tax/capital-gains', asyncHandler(getCapitalGains));
+portfolioRouter.get('/:portfolioId/tax/lots', asyncHandler(getTaxLots));
+portfolioRouter.get('/:portfolioId/dividends', asyncHandler(getDividendSummary));
+portfolioRouter.get('/:portfolioId/holdings/consolidated', asyncHandler(getConsolidatedHoldings));
+portfolioRouter.get('/:portfolioId/import/reconciliation', asyncHandler(reconcilePortfolio));
+portfolioRouter.get('/:portfolioId/brokers', asyncHandler(listBrokerAccounts));
+portfolioRouter.post('/:portfolioId/brokers', asyncHandler(createBrokerAccount));
+portfolioRouter.delete('/:portfolioId/brokers/:brokerId', asyncHandler(deleteBrokerAccount));
 
 // Transactions
 portfolioRouter.get('/:portfolioId/transactions', asyncHandler(listTransactions));

@@ -92,3 +92,17 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     );
   }
 }
+
+export async function attachOptionalAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const authHeader = req.headers.authorization;
+  const testUserId = req.headers['x-test-user-id'];
+  if (!authHeader && !testUserId) {
+    next();
+    return;
+  }
+  await requireAuth(req, res, next);
+}

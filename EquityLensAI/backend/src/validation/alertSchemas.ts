@@ -51,6 +51,19 @@ const newsConfigSchema = z.object({
   keywords: z.array(z.string().min(1).max(50)).optional(),
 });
 
+const corporateEventConfigSchema = z.object({
+  type: z.literal('corporate_event'),
+  eventTypes: z.array(z.string().min(1)).optional(),
+  daysBefore: z.number().int().min(0).max(90).default(3),
+});
+
+const watchlistMetricConfigSchema = z.object({
+  type: z.literal('watchlist_metric'),
+  metric: z.enum(['pe_ratio', 'market_cap']),
+  operator: z.enum(COMPARISON_OPERATORS),
+  thresholdValue: z.number().finite(),
+});
+
 export const alertRuleConfigSchema = z.discriminatedUnion('type', [
   priceConfigSchema,
   percentageChangeConfigSchema,
@@ -58,6 +71,8 @@ export const alertRuleConfigSchema = z.discriminatedUnion('type', [
   financialMetricConfigSchema,
   announcementConfigSchema,
   newsConfigSchema,
+  corporateEventConfigSchema,
+  watchlistMetricConfigSchema,
 ]);
 
 export const createAlertRuleSchema = z

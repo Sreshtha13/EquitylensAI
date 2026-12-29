@@ -1,5 +1,7 @@
 import type { Request, Response } from 'express';
 import { portfolioService } from '../portfolio/services/portfolioService.js';
+import { portfolioIntelligenceService } from '../portfolio/services/portfolioIntelligenceService.js';
+import { brokerAccountService } from '../portfolio/services/brokerAccountService.js';
 import { sendSuccess } from '../utils/response.js';
 import { AppError } from '../utils/appError.js';
 import type { PortfolioPerformanceRange } from '@equitylensai/shared';
@@ -194,4 +196,82 @@ export async function confirmImport(req: Request, res: Response): Promise<void> 
     req.body.batchId,
   );
   sendSuccess(res, { count: txs.length, transactions: txs }, 201);
+}
+
+export async function getPortfolioXirr(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError('UNAUTHORIZED', 'User not authenticated', 401);
+  const result = await portfolioIntelligenceService.getXirr(req.user.id, req.params.portfolioId!);
+  sendSuccess(res, result);
+}
+
+export async function getPortfolioTwr(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError('UNAUTHORIZED', 'User not authenticated', 401);
+  const range = (req.query.range as PortfolioPerformanceRange) || '1Y';
+  const result = await portfolioIntelligenceService.getTwr(req.user.id, req.params.portfolioId!, range);
+  sendSuccess(res, result);
+}
+
+export async function getPortfolioRisk(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError('UNAUTHORIZED', 'User not authenticated', 401);
+  const result = await portfolioIntelligenceService.getRisk(req.user.id, req.params.portfolioId!);
+  sendSuccess(res, result);
+}
+
+export async function getCapitalGains(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError('UNAUTHORIZED', 'User not authenticated', 401);
+  const fy = typeof req.query.financialYear === 'string' ? req.query.financialYear : undefined;
+  const result = await portfolioIntelligenceService.getCapitalGains(
+    req.user.id,
+    req.params.portfolioId!,
+    fy,
+  );
+  sendSuccess(res, result);
+}
+
+export async function getTaxLots(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError('UNAUTHORIZED', 'User not authenticated', 401);
+  const result = await portfolioIntelligenceService.getTaxLots(req.user.id, req.params.portfolioId!);
+  sendSuccess(res, result);
+}
+
+export async function getDividendSummary(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError('UNAUTHORIZED', 'User not authenticated', 401);
+  const result = await portfolioIntelligenceService.getDividends(req.user.id, req.params.portfolioId!);
+  sendSuccess(res, result);
+}
+
+export async function getConsolidatedHoldings(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError('UNAUTHORIZED', 'User not authenticated', 401);
+  const result = await portfolioIntelligenceService.getConsolidatedHoldings(
+    req.user.id,
+    req.params.portfolioId!,
+  );
+  sendSuccess(res, result);
+}
+
+export async function reconcilePortfolio(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError('UNAUTHORIZED', 'User not authenticated', 401);
+  const result = await portfolioIntelligenceService.reconcileImport(
+    req.user.id,
+    req.params.portfolioId!,
+  );
+  sendSuccess(res, result);
+}
+
+export async function listBrokerAccounts(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError('UNAUTHORIZED', 'User not authenticated', 401);
+  const brokers = await brokerAccountService.list(req.user.id, req.params.portfolioId!);
+  sendSuccess(res, brokers);
+}
+
+export async function createBrokerAccount(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError('UNAUTHORIZED', 'User not authenticated', 401);
+  const broker = await brokerAccountService.create(req.user.id, req.params.portfolioId!, req.body);
+  sendSuccess(res, broker, 201);
+}
+
+export async function deleteBrokerAccount(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError('UNAUTHORIZED', 'User not authenticated', 401);
+  await brokerAccountService.delete(req.user.id, req.params.portfolioId!, req.params.brokerId!);
+  sendSuccess(res, { message: 'Broker account removed' });
 }

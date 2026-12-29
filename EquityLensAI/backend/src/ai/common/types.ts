@@ -5,6 +5,7 @@ export type AiGenerateInput = {
   requestId?: string | undefined;
   instrument?: string | undefined;
   intent?: string | undefined;
+  maxOutputTokens?: number | undefined;
 };
 
 export type AiGenerateOutput = {

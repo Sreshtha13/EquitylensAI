@@ -17,6 +17,9 @@ import { FinancialStatementsTable } from '@/components/financial/FinancialStatem
 import { FinancialMetricsGrid } from '@/components/financial/FinancialMetricsGrid';
 import { HealthScoreCard } from '@/components/financial/HealthScoreCard';
 import { AiResearchPanel } from '@/components/research/AiResearchPanel';
+import { CopilotSessionLink } from '@/components/research/CopilotSessionLink';
+import { CompanyRiskSection } from '@/components/stock/CompanyRiskSection';
+import { QuarterlyAnalysisSection } from '@/components/stock/QuarterlyAnalysisSection';
 import { StockNewsSection } from '@/components/stock/StockNewsSection';
 import { StockAnnouncementsSection } from '@/components/stock/StockAnnouncementsSection';
 import { InstrumentSearch } from '@/components/market/InstrumentSearch';
@@ -38,6 +41,7 @@ type TabKey =
   | 'performance'
   | 'actions'
   | 'news'
+  | 'risk'
   | 'ai';
 
 const TABS: Array<{ key: TabKey; label: string; badge?: string }> = [
@@ -49,6 +53,7 @@ const TABS: Array<{ key: TabKey; label: string; badge?: string }> = [
   { key: 'performance', label: 'Performance' },
   { key: 'actions', label: 'Corporate Actions' },
   { key: 'news', label: 'News & Events' },
+  { key: 'risk', label: 'Risk' },
   { key: 'ai', label: 'AI Research', badge: 'Gemini' },
 ];
 
@@ -374,6 +379,7 @@ export default function StockDetailPage({
               </div>
             ) : (
               <>
+                <QuarterlyAnalysisSection analysis={financialAnalysis} />
                 <FinancialStatementsTable
                   analysis={financialAnalysis}
                   preferredPeriod={analysisPeriod}
@@ -435,6 +441,12 @@ export default function StockDetailPage({
               <>
                 <ValuationSection analysis={financialAnalysis} quote={quote} />
                 <ValuationHistoryChart symbol={cleanSymbol} exchange={cleanExchange} />
+                <Link
+                  href={`/valuation?symbol=${cleanSymbol}&exchange=${cleanExchange}`}
+                  className="inline-flex rounded-lg border border-white/10 px-3 py-2 text-xs text-sky-300"
+                >
+                  Open Valuation Studio
+                </Link>
               </>
             )}
           </div>
@@ -455,9 +467,22 @@ export default function StockDetailPage({
           </div>
         )}
 
+        {activeTab === 'risk' && (
+          <CompanyRiskSection symbol={cleanSymbol} exchange={cleanExchange} />
+        )}
+
         {/* TAB: AI RESEARCH */}
         {activeTab === 'ai' && (
           <div className="flex flex-col gap-6">
+            <div className="flex flex-wrap gap-3">
+              <CopilotSessionLink symbol={cleanSymbol} exchange={cleanExchange} />
+              <Link
+                href={`/risk?symbol=${cleanSymbol}&exchange=${cleanExchange}`}
+                className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-200"
+              >
+                View red flags
+              </Link>
+            </div>
             <AiResearchPanel
               key={`${cleanSymbol}:${cleanExchange}`}
               symbol={cleanSymbol}

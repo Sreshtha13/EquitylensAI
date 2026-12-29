@@ -166,6 +166,7 @@ const envSchema = z
     GEMINI_MODEL: z.string().min(1).max(100).default('gemini-3.5-flash'),
     GEMINI_TIMEOUT_MS: z.coerce.number().int().positive().max(120000).default(30000),
     GEMINI_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(4096).default(1024),
+    COPILOT_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(4096).default(2048),
     GEMINI_MAX_RETRIES: z.coerce.number().int().nonnegative().max(5).default(2),
     AI_RESEARCH_ENABLED: z.preprocess(booleanStringToBoolean, z.boolean()).default(false),
     AI_RESEARCH_RATE_LIMIT: z.coerce.number().int().positive().max(100).default(5),

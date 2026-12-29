@@ -1,0 +1,71 @@
+import { apiClient } from './client';
+import type {
+  BrokerAccount,
+  PortfolioPerformanceRange,
+  PortfolioTwrResult,
+  PortfolioXirrResult,
+  InvestmentEvent,
+  EventSubscription,
+  EventReminder,
+} from '@equitylensai/shared';
+
+export async function getPortfolioXirr(portfolioId: string): Promise<PortfolioXirrResult> {
+  return apiClient.get(`/api/v1/portfolios/${portfolioId}/performance/xirr`);
+}
+
+export async function getPortfolioTwr(
+  portfolioId: string,
+  range: PortfolioPerformanceRange = '1Y',
+): Promise<PortfolioTwrResult> {
+  return apiClient.get(
+    `/api/v1/portfolios/${portfolioId}/performance/twr?range=${encodeURIComponent(range)}`,
+  );
+}
+
+export async function getPortfolioRisk(portfolioId: string) {
+  return apiClient.get(`/api/v1/portfolios/${portfolioId}/risk`);
+}
+
+export async function getCapitalGains(portfolioId: string, financialYear?: string) {
+  const q = financialYear ? `?financialYear=${encodeURIComponent(financialYear)}` : '';
+  return apiClient.get(`/api/v1/portfolios/${portfolioId}/tax/capital-gains${q}`);
+}
+
+export async function getDividendSummary(portfolioId: string) {
+  return apiClient.get(`/api/v1/portfolios/${portfolioId}/dividends`);
+}
+
+export async function listBrokers(portfolioId: string): Promise<BrokerAccount[]> {
+  return apiClient.get(`/api/v1/portfolios/${portfolioId}/brokers`);
+}
+
+export async function createBroker(
+  portfolioId: string,
+  body: { brokerName: string; accountLabel?: string; isPrimary?: boolean },
+): Promise<BrokerAccount> {
+  return apiClient.post(`/api/v1/portfolios/${portfolioId}/brokers`, body);
+}
+
+export async function listCalendarEvents(params?: {
+  from?: string;
+  to?: string;
+  symbol?: string;
+}): Promise<{ events: InvestmentEvent[] }> {
+  const search = new URLSearchParams();
+  if (params?.from) search.set('from', params.from);
+  if (params?.to) search.set('to', params.to);
+  if (params?.symbol) search.set('symbol', params.symbol);
+  const qs = search.toString();
+  return apiClient.get(`/api/v1/calendar/events${qs ? `?${qs}` : ''}`);
+}
+
+export async function listCalendarSubscriptions(): Promise<EventSubscription[]> {
+  return apiClient.get('/api/v1/calendar/subscriptions');
+}
+
+export async function createCalendarReminder(body: {
+  eventId: string;
+  remindAt: string;
+}): Promise<EventReminder> {
+  return apiClient.post('/api/v1/calendar/reminders', body);
+}
