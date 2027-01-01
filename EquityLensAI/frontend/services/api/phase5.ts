@@ -75,11 +75,13 @@ export async function listCalendarEvents(params?: {
   from?: string;
   to?: string;
   symbol?: string;
+  limit?: number;
 }): Promise<{ events: InvestmentEvent[] }> {
   const search = new URLSearchParams();
   if (params?.from) search.set('from', params.from);
   if (params?.to) search.set('to', params.to);
   if (params?.symbol) search.set('symbol', params.symbol);
+  if (params?.limit) search.set('limit', String(params.limit));
   const qs = search.toString();
   return apiClient.get(`/api/v1/calendar/events${qs ? `?${qs}` : ''}`);
 }

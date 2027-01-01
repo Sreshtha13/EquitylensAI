@@ -4,8 +4,25 @@ import { useState } from 'react';
 import { useMarketOverview, useMarketProviders } from '@/hooks/useMarket';
 import type { Market } from '@/types';
 
-export function MarketOverviewBar() {
-  const [selectedMarket, setSelectedMarket] = useState<Market>('nse');
+type OverviewMarket = Extract<Market, 'nse' | 'us'>;
+
+type MarketOverviewBarProps = {
+  market?: OverviewMarket;
+  onMarketChange?: (market: OverviewMarket) => void;
+};
+
+export function MarketOverviewBar({
+  market: marketProp,
+  onMarketChange,
+}: MarketOverviewBarProps = {}) {
+  const [internalMarket, setInternalMarket] = useState<OverviewMarket>('nse');
+  const selectedMarket = marketProp ?? internalMarket;
+
+  const setSelectedMarket = (next: OverviewMarket) => {
+    if (onMarketChange) onMarketChange(next);
+    else setInternalMarket(next);
+  };
+
   const { data: overview, isLoading, error } = useMarketOverview(selectedMarket);
   const { data: providersData } = useMarketProviders();
 

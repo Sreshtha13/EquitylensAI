@@ -201,6 +201,10 @@ export class NewsService {
             .filter((i): i is NonNullable<typeof i> => i !== null);
 
           await newsRepository.saveAnnouncements(normalized);
+          const { triggerInvestmentEventSync } = await import(
+            '../../calendar/investmentEventSyncService.js'
+          );
+          triggerInvestmentEventSync('announcements-feed-refresh');
 
           const refreshed = await newsRepository.getAnnouncements({
             symbol: options.symbol,
@@ -282,6 +286,10 @@ export class NewsService {
             .filter((i): i is NonNullable<typeof i> => i !== null);
 
           await newsRepository.saveAnnouncements(normalized);
+          const { triggerInvestmentEventSync } = await import(
+            '../../calendar/investmentEventSyncService.js'
+          );
+          triggerInvestmentEventSync('stock-announcements-refresh');
 
           const refreshed = await newsRepository.getAnnouncements({
             symbol: resolvedSymbol,

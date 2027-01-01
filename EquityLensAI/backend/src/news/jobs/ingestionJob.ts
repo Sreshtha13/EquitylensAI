@@ -142,6 +142,13 @@ class IngestionManager {
         import('../../alerts/services/alertScheduler.js')
           .then(({ alertScheduler }) => alertScheduler.runEvaluation())
           .catch((err) => logger.debug({ err }, 'Alert evaluation trigger after ingestion skipped'));
+        import('../../calendar/investmentEventSyncService.js')
+          .then(({ triggerInvestmentEventSync }) =>
+            triggerInvestmentEventSync('announcement-ingestion'),
+          )
+          .catch((err) =>
+            logger.debug({ err }, 'Investment event sync trigger after ingestion skipped'),
+          );
       }
 
       return {

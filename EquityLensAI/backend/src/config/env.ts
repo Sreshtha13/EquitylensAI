@@ -208,6 +208,13 @@ const envSchema = z
     ADMIN_USER_EMAILS: z.preprocess(emptyToUndefined, z.string().optional()),
     ALERT_SCHEDULER_ENABLED: z.preprocess(booleanStringToBoolean, z.boolean()).default(true),
     ALERT_EVALUATION_INTERVAL_MS: z.coerce.number().int().positive().max(3_600_000).default(60_000),
+    INVESTMENT_CALENDAR_SYNC_ENABLED: z.preprocess(booleanStringToBoolean, z.boolean()).default(true),
+    INVESTMENT_CALENDAR_SYNC_INTERVAL_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(7 * 24 * 60 * 60 * 1000)
+      .default(24 * 60 * 60 * 1000),
   })
   .superRefine((env, context) => {
     if (env.AI_RESEARCH_ENABLED && !env.GEMINI_API_KEY) {

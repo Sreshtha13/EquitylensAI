@@ -1254,6 +1254,7 @@ export const INVESTMENT_EVENT_TYPES = [
   'demerger',
   'agm',
   'egm',
+  'board_meeting',
   'record_date',
   'ex_date',
   'other',
@@ -1273,6 +1274,7 @@ export type InvestmentEvent = {
   eventStatus: 'scheduled' | 'completed' | 'cancelled' | 'estimated';
   sourceProvider: string;
   sourceReference: string | null;
+  sourceUrl?: string | null;
   verificationStatus: 'verified' | 'unverified' | 'provider';
   timezone: string;
   ingestedAt: string;

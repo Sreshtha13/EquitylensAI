@@ -53,14 +53,21 @@ export async function postgrestRequest<T>(
   }
 
   if (!response.ok) {
+    const errorBody = await response.text().catch(() => '');
     logger.error(
-      { resource, statusCode: response.status, method: init.method ?? 'GET' },
+      {
+        resource,
+        statusCode: response.status,
+        method: init.method ?? 'GET',
+        errorBody: errorBody.slice(0, 500),
+      },
       'Durable PostgREST request was rejected',
     );
     throw new AppError(
       'PERSISTENCE_FAILED',
       'The database rejected the persistence operation',
       response.status >= 500 ? 503 : 502,
+      { details: { statusCode: response.status, errorBody: errorBody.slice(0, 500) } },
     );
   }
 

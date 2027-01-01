@@ -5,6 +5,7 @@ import { corporateActionRepository } from '../repositories/corporateActionReposi
 import { dataProviderRepository } from '../repositories/dataProviderRepository.js';
 import type { IngestionJobRecord } from '../jobs/job-types.js';
 import type { IngestionRunResult } from './ingestion.types.js';
+import { triggerInvestmentEventSync } from '../../../calendar/investmentEventSyncService.js';
 
 type AnnouncementRow = {
   id: string;
@@ -67,6 +68,10 @@ export async function runCorporateActionIngestion(
     warnings += synced.warnings;
   }
 
+  if (accepted > 0) {
+    triggerInvestmentEventSync('corporate-action-instrument-sync');
+  }
+
   return {
     jobId: job.id,
     recordsAccepted: accepted,
@@ -105,6 +110,10 @@ async function runGlobalCorporateActionSync(job: IngestionJobRecord): Promise<In
       title: row.title,
     });
     if (ok) accepted += 1;
+  }
+
+  if (accepted > 0) {
+    triggerInvestmentEventSync('corporate-action-global-sync');
   }
 
   return {

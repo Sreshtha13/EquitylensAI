@@ -8,6 +8,7 @@ import { initializeInstruments } from './market/instruments/ingestion.js';
 import { alertScheduler } from './alerts/services/alertScheduler.js';
 import { financialDataJobWorker } from './modules/financial-data/jobs/job-worker.service.js';
 import { financialDataJobScheduler } from './modules/financial-data/jobs/job-scheduler.service.js';
+import { investmentEventScheduler } from './calendar/investmentEventScheduler.js';
 
 let env: ReturnType<typeof loadEnv>;
 try {
@@ -29,6 +30,9 @@ async function startServer(): Promise<void> {
   if (env.NODE_ENV !== 'test') {
     if (env.ALERT_SCHEDULER_ENABLED) {
       alertScheduler.start(env.ALERT_EVALUATION_INTERVAL_MS);
+    }
+    if (env.INVESTMENT_CALENDAR_SYNC_ENABLED) {
+      investmentEventScheduler.start(env.INVESTMENT_CALENDAR_SYNC_INTERVAL_MS);
     }
     if (env.FINANCIAL_DATA_WORKER_ENABLED) {
       financialDataJobWorker.start(env.FINANCIAL_DATA_WORKER_POLL_MS);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
@@ -14,11 +14,23 @@ import {
 
 type ViewMode = 'list' | 'month';
 
+function toLocalIsoDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function formatEventType(eventType: string): string {
+  return eventType.replace(/_/g, ' ');
+}
+
 export default function InvestmentCalendarPage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const queryClient = useQueryClient();
   const [view, setView] = useState<ViewMode>('list');
   const [monthOffset, setMonthOffset] = useState(0);
+  const [didAutoSelectMonth, setDidAutoSelectMonth] = useState(false);
   const [symbol, setSymbol] = useState('RELIANCE');
   const [exchange, setExchange] = useState('NSE');
 
@@ -27,8 +39,8 @@ export default function InvestmentCalendarPage() {
     const start = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
     const end = new Date(start.getFullYear(), start.getMonth() + 1, 0);
     return {
-      from: start.toISOString().split('T')[0]!,
-      to: end.toISOString().split('T')[0]!,
+      from: toLocalIsoDate(start),
+      to: toLocalIsoDate(end),
       label: start.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }),
     };
   }, [monthOffset]);
@@ -37,6 +49,45 @@ export default function InvestmentCalendarPage() {
     queryKey: ['calendar-events', from, to],
     queryFn: () => listCalendarEvents({ from, to }),
   });
+
+  const latestEvents = useQuery({
+    queryKey: ['calendar-events', 'latest-window'],
+    queryFn: () => {
+      const now = new Date();
+      const fromDate = new Date(now.getFullYear() - 2, now.getMonth(), 1);
+      const toDate = new Date(now.getFullYear() + 1, now.getMonth() + 1, 0);
+      return listCalendarEvents({
+        from: toLocalIsoDate(fromDate),
+        to: toLocalIsoDate(toDate),
+        limit: 500,
+      });
+    },
+  });
+
+  useEffect(() => {
+    if (didAutoSelectMonth || isLoading || latestEvents.isLoading) return;
+    const monthEvents = data?.events ?? [];
+    if (monthEvents.length > 0) {
+      setDidAutoSelectMonth(true);
+      return;
+    }
+    const available = latestEvents.data?.events ?? [];
+    if (available.length === 0) {
+      setDidAutoSelectMonth(true);
+      return;
+    }
+    const latestDate = available[available.length - 1]?.eventDate;
+    if (!latestDate) {
+      setDidAutoSelectMonth(true);
+      return;
+    }
+    const latest = new Date(`${latestDate}T00:00:00`);
+    const now = new Date();
+    const offset =
+      (latest.getFullYear() - now.getFullYear()) * 12 + (latest.getMonth() - now.getMonth());
+    setMonthOffset(offset);
+    setDidAutoSelectMonth(true);
+  }, [data?.events, didAutoSelectMonth, isLoading, latestEvents.data?.events, latestEvents.isLoading]);
 
   const subscriptions = useQuery({
     queryKey: ['calendar-subscriptions'],
@@ -86,8 +137,9 @@ export default function InvestmentCalendarPage() {
         <div>
           <h1 className="text-3xl font-bold text-white">Investment Calendar</h1>
           <p className="mt-1 text-sm text-slate-400">
-            Corporate actions, earnings, and exchange announcements with source attribution. Dates
-            marked estimated when ex-date is not confirmed.
+            Corporate actions, earnings, board meetings, and exchange announcements with source
+            attribution. Dates marked estimated when an ex-date is not confirmed. Use Previous and
+            Next to browse historical and upcoming months.
           </p>
         </div>
         <div className="flex gap-2">
@@ -131,10 +183,11 @@ export default function InvestmentCalendarPage() {
         <p className="text-red-300">{error instanceof Error ? error.message : 'Failed to load calendar.'}</p>
       )}
 
-      {!isLoading && events.length === 0 && (
+      {!isLoading && !error && events.length === 0 && (
         <div className="rounded-xl border border-dashed border-slate-700 p-8 text-center text-slate-400">
-          No stored calendar events in this period. Events appear after corporate-action or
-          announcement ingest. Browse company announcements if you need the source filings.
+          No investment events in this month. Events are synchronized automatically from stored
+          announcements, corporate actions, and published financial results. Browse earlier or later
+          months, or check company announcements for source filings.
         </div>
       )}
 
@@ -147,7 +200,9 @@ export default function InvestmentCalendarPage() {
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-slate-500">{evt.eventType}</p>
+                  <p className="text-xs uppercase tracking-wide text-slate-500">
+                    {formatEventType(evt.eventType)}
+                  </p>
                   <p className="font-semibold text-white">{evt.title}</p>
                   <p className="text-sm text-slate-400">
                     {evt.symbol} · {evt.exchange} ·{' '}
@@ -174,6 +229,19 @@ export default function InvestmentCalendarPage() {
               </div>
               <p className="mt-2 text-[11px] text-slate-500">
                 Source: {evt.sourceProvider} · {evt.verificationStatus}
+                {evt.sourceUrl ? (
+                  <>
+                    {' · '}
+                    <a
+                      href={evt.sourceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-sky-400 hover:underline"
+                    >
+                      Filing
+                    </a>
+                  </>
+                ) : null}
               </p>
             </li>
           ))}
@@ -268,7 +336,7 @@ function MonthGrid({
             <ul className="mt-1 space-y-1">
               {items.map((i) => (
                 <li key={i.id} className="text-xs text-slate-300">
-                  {i.symbol}: {i.title.slice(0, 60)}
+                  {i.symbol}: {(i.title ?? '').slice(0, 60)}
                 </li>
               ))}
             </ul>

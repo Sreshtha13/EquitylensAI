@@ -14,6 +14,7 @@
     "ingest:instruments": "tsx scripts/ingest-instruments.ts",
     "ingest:screener": "tsx scripts/ingest-screener-financials.ts",
     "backfill:canonical-instruments": "tsx scripts/backfill-canonical-instruments.ts",
+    "backfill:investment-events": "tsx scripts/backfill-investment-events.ts",
     "ai:smoke": "tsx scripts/gemini-smoke-test.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

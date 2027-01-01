@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { supabaseRest } from '../../db/postgrest.js';
 import { shouldUseMemoryPersistence } from '../../db/persistence.js';
+import { AppError } from '../../utils/appError.js';
 import { throwPersistenceFailed } from '../../utils/persistenceError.js';
+import {
+  mapInvestmentEventRow,
+  toInvestmentEventRow,
+} from '../../calendar/investmentEventMapping.js';
 import type {
   BrokerAccount,
   DividendEvent,
@@ -55,6 +60,86 @@ function seedDefaultTaxRule(): void {
 }
 
 seedDefaultTaxRule();
+
+let investmentEventSchema = {
+  includeSourceUrl: true,
+  allowBoardMeeting: true,
+  probed: false,
+};
+
+async function probeInvestmentEventSchema(): Promise<void> {
+  if (investmentEventSchema.probed || shouldUseMemoryPersistence()) return;
+  investmentEventSchema.probed = true;
+  try {
+    await supabaseRest('investment_events?select=source_url&limit=1');
+  } catch (error) {
+    if (/source_url/i.test(persistenceErrorText(error))) {
+      investmentEventSchema.includeSourceUrl = false;
+    }
+  }
+}
+
+function persistenceErrorText(error: unknown): string {
+  if (error instanceof AppError) {
+    const details = error.details as { errorBody?: string } | undefined;
+    return `${error.message} ${details?.errorBody ?? ''}`;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function writeInvestmentEventRow(
+  event: InvestmentEvent,
+): Promise<InvestmentEvent> {
+  const attemptWrite = async () => {
+    const { data, ok } = await supabaseRest<Array<Record<string, unknown>>>(
+      'investment_events?on_conflict=source_provider,source_reference',
+      {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+        body: JSON.stringify(
+          toInvestmentEventRow(event, {
+            includeSourceUrl: investmentEventSchema.includeSourceUrl,
+            eventType:
+              event.eventType === 'board_meeting' && !investmentEventSchema.allowBoardMeeting
+                ? 'other'
+                : event.eventType,
+          }),
+        ),
+      },
+    );
+    if (!ok) throwPersistenceFailed('investment event upsert');
+    const mapped = data?.[0] ? mapInvestmentEventRow(data[0]) : event;
+    if (!mapped) throwPersistenceFailed('investment event upsert mapping');
+    return mapped;
+  };
+
+  await probeInvestmentEventSchema();
+
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await attemptWrite();
+    } catch (error) {
+      lastError = error;
+      const text = persistenceErrorText(error);
+      let adjusted = false;
+      if (investmentEventSchema.includeSourceUrl && /source_url/i.test(text)) {
+        investmentEventSchema.includeSourceUrl = false;
+        adjusted = true;
+      }
+      if (
+        investmentEventSchema.allowBoardMeeting &&
+        event.eventType === 'board_meeting' &&
+        /event_type|check constraint|investment_events_event_type_check/i.test(text)
+      ) {
+        investmentEventSchema.allowBoardMeeting = false;
+        adjusted = true;
+      }
+      if (!adjusted) throw error;
+    }
+  }
+  throw lastError;
+}
 
 export const phase5PortfolioRepository = {
   // ─── Brokers ───────────────────────────────────────────────────────────────
@@ -121,8 +206,12 @@ export const phase5PortfolioRepository = {
       if (filters.symbol) query += `&symbol=eq.${encodeURIComponent(filters.symbol.toUpperCase())}`;
       if (filters.exchange) query += `&exchange=eq.${encodeURIComponent(filters.exchange)}`;
       if (filters.eventType) query += `&event_type=eq.${encodeURIComponent(filters.eventType)}`;
-      const { data, ok } = await supabaseRest<InvestmentEvent[]>(query);
-      if (ok && data) return data;
+      const { data, ok } = await supabaseRest<Array<Record<string, unknown>>>(query);
+      if (ok && data) {
+        return data
+          .map((row) => mapInvestmentEventRow(row))
+          .filter((event): event is InvestmentEvent => event !== null);
+      }
       throwPersistenceFailed('investment event list');
     }
     let events = Array.from(memoryPhase5Store.investmentEvents.values());
@@ -134,16 +223,53 @@ export const phase5PortfolioRepository = {
     return events.sort((a, b) => a.eventDate.localeCompare(b.eventDate)).slice(0, limit);
   },
 
-  async upsertInvestmentEvent(event: InvestmentEvent): Promise<InvestmentEvent> {
-    memoryPhase5Store.investmentEvents.set(event.id, event);
+  async findInvestmentEventBySource(
+    sourceProvider: string,
+    sourceReference: string,
+  ): Promise<InvestmentEvent | null> {
     if (!shouldUseMemoryPersistence()) {
-      await supabaseRest('investment_events?on_conflict=source_provider,source_reference', {
-        method: 'POST',
-        headers: { Prefer: 'resolution=merge-duplicates' },
-        body: JSON.stringify(event),
-      });
+      const { data, ok } = await supabaseRest<Array<Record<string, unknown>>>(
+        `investment_events?source_provider=eq.${encodeURIComponent(sourceProvider)}&source_reference=eq.${encodeURIComponent(sourceReference)}&limit=1`,
+      );
+      if (!ok) throwPersistenceFailed('investment event lookup');
+      const row = data?.[0];
+      return row ? mapInvestmentEventRow(row) : null;
     }
-    return event;
+    return (
+      Array.from(memoryPhase5Store.investmentEvents.values()).find(
+        (event) =>
+          event.sourceProvider === sourceProvider && event.sourceReference === sourceReference,
+      ) ?? null
+    );
+  },
+
+  async upsertInvestmentEvent(event: InvestmentEvent): Promise<InvestmentEvent> {
+    if (!event.sourceReference) {
+      throwPersistenceFailed('investment event upsert missing source_reference');
+    }
+
+    const existing = await this.findInvestmentEventBySource(
+      event.sourceProvider,
+      event.sourceReference,
+    );
+    const persisted: InvestmentEvent = {
+      ...event,
+      id: existing?.id ?? event.id,
+      ingestedAt: existing?.ingestedAt ?? event.ingestedAt,
+      updatedAt: new Date().toISOString(),
+    };
+
+    if (!shouldUseMemoryPersistence()) {
+      const mapped = await writeInvestmentEventRow(persisted);
+      memoryPhase5Store.investmentEvents.set(mapped.id, mapped);
+      return mapped;
+    }
+
+    if (existing && existing.id !== persisted.id) {
+      memoryPhase5Store.investmentEvents.delete(existing.id);
+    }
+    memoryPhase5Store.investmentEvents.set(persisted.id, persisted);
+    return persisted;
   },
 
   // ─── Subscriptions & reminders ─────────────────────────────────────────────

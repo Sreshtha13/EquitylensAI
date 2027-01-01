@@ -17,10 +17,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="font-sans" suppressHydrationWarning>
         <QueryProvider>
           <AuthProvider>
-            <div className="flex min-h-screen flex-col bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.12),_transparent_42%)]">
+            <div className="flex min-h-screen bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.12),_transparent_42%)]">
               <SiteHeader />
-              {children}
-              <SiteFooter />
+              <div className="flex min-h-screen min-w-0 flex-1 flex-col pt-14 md:pl-64 md:pt-0">
+                {children}
+                <SiteFooter />
+              </div>
             </div>
           </AuthProvider>
         </QueryProvider>
